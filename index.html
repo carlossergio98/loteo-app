@@ -221,7 +221,9 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:8px
 {
 /* ================= dados de exemplo (planilha "Fábrica de Estojos", 2026) ================= */
 const SEED=()=>{
- const cost=[]; const L=[]; const P=[];
+ const cost=[];
+ const L=[];
+ const P=[];
  const modelos=[{id:"m1",nome:"Estojo 1 zíper",curto:"1Z",costura:.25,preco:24},{id:"m2",nome:"Estojo 2 zíperes",curto:"2Z",costura:.7,preco:24},{id:"m3",nome:"Estojo 3 zíperes",curto:"3Z",costura:.9,preco:24}];
  const tp=(cod,mod,nome,comp,ativo=true)=>({cod,mod,nome,comp,ativo});
  const tipos=[["m1","1Z",{Preto:4,Azul:2},2],["m2","2Z",{Preto:2,Azul:1},1],["m3","3Z",{Preto:1,Azul:1},1]].flatMap(([m,c,base,x])=>{const pre=Object.values(base).reduce((a,b)=>a+b,0)+x;return[tp(c+"-PRE",m,"Todo preto",{Preto:pre}),tp(c+"-COL",m,"Colorido com vermelho",{...base,Vermelho:x}),tp(c+"-ROS",m,"Colorido com rosa",{...base,Rosa:x})]});
@@ -235,7 +237,7 @@ const SEED=()=>{
  const rec=[];
  const mv=(data,k,q,op,ref)=>({data,k,q,op,ref:ref||""});
  const mov=[];
- return{v:2,cfg:{empresa:"LOTEO",dono:"",cidade:"São Paulo",tel:"",pix:"",meta:9000,prazoCorte:28,prazoPag:7,un:"estojo",socio:"Pai"},modelos,tipos,fardos,lanc:[],cost:[],lotes:[],pagC:[],mov:[],cli:[],ped:[],rec:[],
+ return{v:2,cfg:{empresa:"LOTEO",dono:"",cidade:"São Paulo",tel:"",pix:"",meta:9000,prazoCorte:28,prazoPag:7,un:"estojo",socio:"Pai"},modelos,tipos,fardos,lanc:[],cost,lotes:L,pagC:P,mov,cli,ped,rec,
   ins:[["I0001","Tecido tactel","rolo"],["I0002","Linha de algodão","cone"],["I0003","Linha de nylon","cone"],["I0004","Cursor","un"],["I0005","Zíper","un"]].map(([id,nome,un])=>({id,nome,un,est:0,min:0,preco:0})),
   comp:[],fretes:[],demo:false};
 };
