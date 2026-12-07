@@ -252,6 +252,47 @@ const n1=v=>(+v||0).toLocaleString("pt-BR",{maximumFractionDigits:1});
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const fmtD=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return`${d}/${m}/${y}`};
 const fmtDc=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return`${d}/${m}`};
+/* ================= idiomas do que vai para o cliente (o app fica em PT) ================= */
+const LANGS=[["pt","PT"],["es","ES"],["zh","中文"]];
+const I18N={pt:{
+ "a:ped":"Recebi de {emp} a mercadoria do pedido {id} ({pecas} peças, total {total}){parc}.","a:pedParc":" e vou pagar em {n}x: {lista}","a:rec":"Paguei {valor} ({forma}) a {emp} em {data}. Saldo que fica: {saldo}.",
+ "m:ped":"*Pedido {id} · {emp}*\n{nome}\n{itens}\nTotal: {total}\nSaldo em aberto: {saldo}{parc}","m:pedParc":"\nParcelas: {lista}",
+  "m:rec":"*Recibo · {emp}*\nRecebi de {nome} {valor} ({forma}) em {data}.\nSaldo: {saldo}{prox}{ass}\nObrigado!","m:quitado":"quitado ✅","m:prox":"\nPróximo acerto: {d}",
+  "m:ass":"\n✍ Assinado por {n} em {q} · cód. {c}",
+  "m:cob":"Oi {n}, tudo bem? Aqui é da {emp}. {corpo}. Consegue acertar hoje?{pix}","m:cobVenc":"A parcela de {v} venceu dia {d}","m:cobProx":"A próxima parcela é de {v} para {d}","m:pix":" Pix: {pix}",
+  "m:ofe":"Oi {n}, tudo bem? Chegou estojo novo, quer que eu separe?","r:num":"Nº ","r:total":"Total","r:ass":"Assinatura","r:assEm":"Assinado em {q} · cód. {c}","r:feito":"Feito com ","r:slogan":"  ·  Quem fabrica encontra. Quem vende cresce.",
+  "ped:tit":"Pedido de venda","ped:stamp":"ENTREGUE","ped:frase":"Entregamos a {nome} a mercadoria abaixo{parc}.","ped:parc":", com pagamento em {n}x","g:cli":"Cliente","g:entregue":"Entregue em","g:onde":"Onde","g:pecas":"Peças","parcela":"{n}ª parcela · {d}",
+  "rec:tit":"Recibo de pagamento","rec:stamp":"PAGO","rec:frase":"Recebi de {nome} a quantia acima, referente à compra de estojos.","g:pago":"Pago em","rec:valor":"Valor pago","rec:saldo":"Saldo que fica","quitado":"quitado"},
+ es:{
+ "a:ped":"Recibí de {emp} la mercadería del pedido {id} ({pecas} piezas, total {total}){parc}.","a:pedParc":" y pagaré en {n} cuotas: {lista}","a:rec":"Pagué {valor} ({forma}) a {emp} el {data}. Saldo pendiente: {saldo}.",
+ "m:ped":"*Pedido {id} · {emp}*\n{nome}\n{itens}\nTotal: {total}\nSaldo pendiente: {saldo}{parc}","m:pedParc":"\nCuotas: {lista}",
+  "m:rec":"*Recibo · {emp}*\nRecibí de {nome} {valor} ({forma}) el {data}.\nSaldo: {saldo}{prox}{ass}\n¡Gracias!","m:quitado":"pagado por completo ✅","m:prox":"\nPróximo pago: {d}",
+  "m:ass":"\n✍ Firmado por {n} el {q} · cód. {c}",
+  "m:cob":"Hola {n}, ¿cómo estás? Te escribimos de {emp}. {corpo}. ¿Puedes hacer el pago hoy?{pix}","m:cobVenc":"La cuota de {v} venció el {d}","m:cobProx":"La próxima cuota es de {v} y vence el {d}","m:pix":" Pix: {pix}",
+  "m:ofe":"Hola {n}, ¿cómo estás? Llegaron cartucheras nuevas, ¿te separo algunas?","r:num":"N.º ","r:total":"Total","r:ass":"Firma","r:assEm":"Firmado el {q} · cód. {c}","r:feito":"Hecho con ","r:slogan":"  ·  Quien fabrica encuentra. Quien vende crece.",
+  "ped:tit":"Pedido de venta","ped:stamp":"ENTREGADO","ped:frase":"Entregamos a {nome} la mercadería detallada abajo{parc}.","ped:parc":", con pago en {n} cuotas","g:cli":"Cliente","g:entregue":"Entregado el","g:onde":"Lugar","g:pecas":"Piezas","parcela":"Cuota {n} · {d}",
+  "rec:tit":"Recibo de pago","rec:stamp":"PAGADO","rec:frase":"Recibí de {nome} el monto indicado arriba, por la compra de cartucheras.","g:pago":"Pagado el","rec:valor":"Monto pagado","rec:saldo":"Saldo pendiente","quitado":"pagado por completo","f:Dinheiro":"Efectivo","f:Cartão":"Tarjeta","f:Transferência":"Transferencia",
+  fardo:"fardo",fardos:"fardos",pct:"paq.","d:PRE":"todo negro","d:COL":"de colores con rojo","d:ROS":"de colores con rosado",
+  "n:Todo preto":"Todo negro","n:Meio a meio":"Mitad negro, mitad de colores","n:Todo colorido":"Todo de colores","n:Colorido com vermelho":"De colores con rojo","n:Colorido com rosa":"De colores con rosado","n:Cor a definir (antigo)":"Color por definir (antiguo)"},
+ zh:{
+ "a:ped":"本人确认已收到{emp}交付的货物，送货单号{id}（共{pecas}件，合计{total}）{parc}。","a:pedParc":"，将分{n}期付款：{lista}","a:rec":"本人已于{data}向{emp}支付{valor}（{forma}）。剩余欠款：{saldo}。",
+ "m:ped":"*送货单 {id} · {emp}*\n{nome}\n{itens}\n合计：{total}\n未付余额：{saldo}{parc}","m:pedParc":"\n分期：{lista}",
+  "m:rec":"*收据 · {emp}*\n已于{data}收到{nome}付款{valor}（{forma}）。\n剩余欠款：{saldo}{prox}{ass}\n谢谢！","m:quitado":"已付清 ✅","m:prox":"\n下次付款：{d}",
+  "m:ass":"\n✍ 由{n}于{q}签名 · 编码 {c}",
+  "m:cob":"{n}你好！我这边是{emp}。{corpo}。今天方便付款吗？{pix}","m:cobVenc":"有一期{v}的分期款已于{d}到期","m:cobProx":"下一期分期款{v}，{d}到期","m:pix":" Pix：{pix}",
+  "m:ofe":"{n}你好！新款笔袋到货了，要不要给你留一些？","r:num":"单号 ","r:total":"合计","r:ass":"签名","r:assEm":"签名时间 {q} · 编码 {c}","r:feito":"由 ","r:slogan":" 制作  ·  工厂有销路，商家有发展。",
+  "ped:tit":"送货单","ped:stamp":"已交货","ped:frase":"已向{nome}交付以下货物{parc}。","ped:parc":"，分{n}期付款","g:cli":"客户","g:entregue":"交货日期","g:onde":"地点","g:pecas":"件数","parcela":"第{n}期 · {d}",
+  "rec:tit":"付款收据","rec:stamp":"已付款","rec:frase":"已收到{nome}支付的上述笔袋货款。","g:pago":"付款日期","rec:valor":"已付金额","rec:saldo":"剩余欠款","quitado":"已付清","f:Dinheiro":"现金","f:Cartão":"刷卡","f:Transferência":"银行转账",
+  fardo:"大包",fardos:"大包",pct:"小包","d:PRE":"全黑","d:COL":"彩色带红","d:ROS":"彩色带粉",
+  "n:Todo preto":"全黑","n:Meio a meio":"半黑半彩","n:Todo colorido":"全彩","n:Colorido com vermelho":"彩色带红","n:Colorido com rosa":"彩色带粉","n:Cor a definir (antigo)":"颜色待定（旧）"}};
+const tr=(lang,key,v={})=>{const d=I18N[lang]||I18N.pt,s=key in d?d[key]:key in I18N.pt?I18N.pt[key]:key;return String(s).replace(/\{(\w+)\}/g,(_,k)=>v[k]??"")};
+const fmtDcL=(iso,lang)=>{if(!iso)return"";const[y,m,d]=iso.split("-");return lang==="zh"?`${+m}月${+d}日`:`${d}/${m}`};
+const fmtDL=(iso,lang)=>{if(!iso)return"";const[y,m,d]=iso.split("-");return lang==="zh"?`${y}年${+m}月${+d}日`:`${d}/${m}/${y}`};
+const nmL=(nome,lang)=>(I18N[lang]||{})["n:"+nome]||nome;
+const cliLang=cid=>{const l=(S.cli.find(c=>c.id===cid)||{}).lang;return LANGS.some(([x])=>x===l)?l:"pt"};
+const langChips=(k,id,cur)=>`<div class="lang" role="group" aria-label="Idioma do que vai para o cliente" style="display:flex;gap:6px;align-items:center;margin:10px 0 2px"><span class="hint" style="margin:0 4px 0 0">Mandar em</span>${LANGS.map(([l,t])=>`<button class="chip${l===cur?" on":""}" data-a="lang" data-v="${k}|${id}|${l}" aria-pressed="${l===cur}">${t}</button>`).join("")}</div>`;
+const formaL=(f,lang)=>(I18N[lang]||{})["f:"+f]||f;
+const recL=lang=>({lang,num:tr(lang,"r:num"),total:tr(lang,"r:total"),ass:tr(lang,"r:ass"),assEm:(q,c)=>tr(lang,"r:assEm",{q,c}),feito:tr(lang,"r:feito"),slogan:tr(lang,"r:slogan")});
 const days=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const digits=s=>String(s||"").replace(/\D/g,"");
@@ -278,6 +319,8 @@ const itPac=i=>{if(i.un==="F"){const f=fardo(i.cod);return f?i.qtd*fdPac(f):0}re
 const itPecas=i=>{if(i.un==="F"){const f=fardo(i.cod);return f?i.qtd*fdPecas(f):0}const t=tipo(i.cod);return t?i.qtd*porPac(t):0};
 const itNome=i=>{if(i.un==="F"){const f=fardo(i.cod);return`${n0(i.qtd)} fardo${i.qtd>1?"s":""} ${f?mod(f.mod).curto+" · "+f.nome:i.cod}`}const t=tipo(i.cod);return`${n0(i.qtd)} pct ${t?mod(t.mod).curto+" · "+t.nome.replace("Colorido com ","c/ "):i.cod}`};
 const porPac=t=>Object.values(t.comp).reduce((a,b)=>a+b,0);
+const fdDescL=(f,q,lang)=>lang==="pt"||!lang?fdDesc(f,q):Object.entries(f.comp).map(([c,n])=>{const t=tipo(c),k=t&&["PRE","COL","ROS"].find(s=>t.cod.endsWith(s));return`${n0(n*q)} ${t?(k?tr(lang,"d:"+k):nmL(t.nome,lang)):c}`}).join(" · ");
+const itNomeL=(i,lang)=>{if(lang==="pt"||!lang)return itNome(i);if(i.un==="F"){const f=fardo(i.cod);return`${n0(i.qtd)} ${tr(lang,i.qtd>1?"fardos":"fardo")} ${f?mod(f.mod).curto+" · "+nmL(f.nome,lang):i.cod}`}const t=tipo(i.cod);return`${n0(i.qtd)} ${tr(lang,"pct")} ${t?mod(t.mod).curto+" · "+nmL(t.nome,lang):i.cod}`};
 const cos=id=>S.cost.find(c=>c.id===id)||{nome:"?"};
 const cliente=id=>S.cli.find(c=>c.id===id)||{nome:"?"};
 const lApagar=l=>Math.round((l.dev*l.preco+(l.aj||0))*100)/100;
@@ -419,6 +462,7 @@ function recPC(id,novo){const p=S.pagC.find(x=>x.id===id),c=cos(p.cid);
  if(novo)yay("Pago ✓",`${brl(p.valor)} para ${c.nome.split(" ")[0]}`);
 }
 const assTxt=a=>a?`\n✍ Assinado por ${a.nome} em ${fmtDH(a.quando)} · cód. ${a.cod}`:"";
+const fmtDHL=(iso,lang)=>{const d=new Date(iso),z=n=>String(n).padStart(2,"0");return lang==="pt"?fmtDH(iso):fmtDL(`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`,lang)+" "+z(d.getHours())+":"+z(d.getMinutes())};
 const fmtDH=iso=>{const d=new Date(iso);return d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
 const assBtn=(k,id,a,novo)=>a?"":`<button class="btn ${novo?"pri":"dark"}" data-a="assinar" data-v="${k}|${id}">✍ Assinar aqui</button>`;
 const recibo=(tit,val,linhas,id,ass)=>`<div class="rec"><div class="rh"><div><small>${esc(tit)}</small><b>${esc(val)}</b></div><div style="text-align:right;font:800 13px Inter,system-ui,sans-serif">${esc(S.cfg.empresa)}</div></div><div class="rb"><table>${linhas.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</table>${ass?`<div class="sig">${ass.img?`<img src="${ass.img}" alt="Assinatura de ${esc(ass.nome)}">`:""}<b>${esc(ass.nome)}</b><small>${esc(ass.frase)}</small><small>Assinado em ${fmtDH(ass.quando)} · código ${esc(ass.cod)}</small></div>`:""}</div><div class="rf"><span>${esc(id)}</span><span>feito no LOTEO</span></div></div>`;
@@ -478,11 +522,15 @@ function rVendas(){
  if(vF==="receb")h=S.rec.filter(r=>mt(cliente(r.cli))).sort((a,b)=>a.data<b.data?1:-1).map(r=>`<button class="row s-ok" data-a="recR" data-v="${r.id}"><span class="t">${esc(cliente(r.cli).nome)}</span><span class="v in">${brl(r.valor)}</span><span class="s">${fmtD(r.data)} · ${esc(r.forma)}${r.prox?" · próximo acerto "+fmtD(r.prox):""}</span></button>`).join("");
  $("#vList").innerHTML=h;
 }
-const msgCobra=c=>{const vd=vencidoCli(c.id),q=parcCli(c.id).find(q=>q.resta>0);return`Oi ${c.nome.split(" ")[0]}, tudo bem? Aqui é da ${S.cfg.empresa}. ${vd?`A parcela de ${brl(vd)} venceu dia ${fmtD(q.combinado||q.venc)}`:`A próxima parcela é de ${brl(q?q.resta:saldoCli(c.id))} para ${fmtD(q?q.venc:today())}`}. Consegue acertar hoje?${S.cfg.pix?" Pix: "+S.cfg.pix:""}`};
-function cliSheet(id){const c=cliente(id),s=saldoCli(id),px=proxAcerto(id),ps=S.ped.filter(p=>p.cli===id).sort((a,b)=>a.data<b.data?1:-1),rs=S.rec.filter(r=>r.cli===id).sort((a,b)=>a.data<b.data?1:-1);
+const msgCobra=(c,lang="pt")=>{const vd=vencidoCli(c.id),q=parcCli(c.id).find(q=>q.resta>0);return tr(lang,"m:cob",{n:c.nome.split(" ")[0],emp:S.cfg.empresa,corpo:vd?tr(lang,"m:cobVenc",{v:brl(vd),d:fmtDL(q.combinado||q.venc,lang)}):tr(lang,"m:cobProx",{v:brl(q?q.resta:saldoCli(c.id)),d:fmtDL(q?q.venc:today(),lang)}),pix:S.cfg.pix?tr(lang,"m:pix",{pix:S.cfg.pix}):""})};
+const msgOferta=(c,lang="pt")=>tr(lang,"m:ofe",{n:c.nome.split(" ")[0]});
+const assTxtL=(a,lang="pt")=>a?tr(lang,"m:ass",{n:a.nome,q:fmtDHL(a.quando,lang),c:a.cod}):"";
+const msgPed=(p,lang="pt")=>{const c=cliente(p.cli),pa=(p.parc||[]).length>1?p.parc.filter(q=>q.venc!==p.data):[];return tr(lang,"m:ped",{id:p.id,emp:S.cfg.empresa,nome:c.nome,itens:p.itens.map(i=>`${itNomeL(i,lang)}${i.un==="F"&&fardo(i.cod)?" ("+fdDescL(fardo(i.cod),i.qtd,lang)+")":""} = ${brl(itPac(i)*i.preco)}`).join("\n"),total:brl(pedTotal(p)),saldo:brl(saldoCli(c.id)),parc:pa.length?tr(lang,"m:pedParc",{lista:pa.map(q=>fmtDL(q.venc,lang)+" "+brl(q.valor)).join(" · ")}):""})+assTxtL(p.ass,lang)};
+const msgRec=(r,lang="pt")=>{const c=cliente(r.cli),s=saldoCli(r.cli);return tr(lang,"m:rec",{emp:S.cfg.empresa,nome:c.nome,valor:brl(r.valor),forma:formaL(r.forma,lang),data:fmtDL(r.data,lang),saldo:s>0.01?brl(s):tr(lang,"m:quitado"),prox:r.prox&&s>0.01?tr(lang,"m:prox",{d:fmtDL(r.prox,lang)}):"",ass:assTxtL(r.ass,lang)})};
+function cliSheet(id){const c=cliente(id),lg=cliLang(id),s=saldoCli(id),px=proxAcerto(id),ps=S.ped.filter(p=>p.cli===id).sort((a,b)=>a.data<b.data?1:-1),rs=S.rec.filter(r=>r.cli===id).sort((a,b)=>a.data<b.data?1:-1);
  open(head(c.nome,esc([c.ponto,c.local].filter(Boolean).join(" · ")))+`<div class="kpis" style="margin:10px 0"><div class="kpi ${s>0.01?"k-open":"k-in"}"><b>${brl0(s)}</b><span>${s>0.01?"deve":"em dia"}</span></div><div class="kpi"><b>${px&&s>0.01?fmtDc(px):"—"}</b><span>próximo acerto</span></div><div class="kpi ${notaPag(id)===null?"":notaPag(id)>=80?"k-in":notaPag(id)>=50?"k-open":"k-out"}"><b>${notaPag(id)===null?"novo":notaPag(id)+"%"}</b><span>paga em dia</span></div></div>
  ${c.limite?`<p class="hint">Limite de fiado: ${brl(c.limite)} · usando ${brl(Math.max(0,s))}${s>c.limite?' · <b style="color:var(--out)">acima do limite</b>':""}</p>`:""}
- <div class="wrap"><button class="btn pri" data-a="fPedido" data-v="${id}">+ Pedido</button>${s>0.01?`<button class="btn ok" data-a="fReceber" data-v="${id}">Recebi</button><a class="btn wa" href="${wa(c.tel,msgCobra(c))}" target="_blank" rel="noopener">Cobrar</a>`:c.tel?`<a class="btn wa" href="${wa(c.tel,`Oi ${c.nome.split(" ")[0]}, tudo bem? Chegou estojo novo, quer que eu separe?`)}" target="_blank" rel="noopener">Oferecer</a>`:""}<button class="btn" data-a="fCli" data-v="${id}">Editar</button></div>
+ ${c.tel?langChips("cli",id,lg):""}<div class="wrap"><button class="btn pri" data-a="fPedido" data-v="${id}">+ Pedido</button>${s>0.01?`<button class="btn ok" data-a="fReceber" data-v="${id}">Recebi</button><a class="btn wa" href="${wa(c.tel,msgCobra(c,lg))}" target="_blank" rel="noopener">Cobrar</a>`:c.tel?`<a class="btn wa" href="${wa(c.tel,msgOferta(c,lg))}" target="_blank" rel="noopener">Oferecer</a>`:""}<button class="btn" data-a="fCli" data-v="${id}">Editar</button></div>
  <p class="hint">${c.tel?"WhatsApp: "+esc(c.tel):"Sem telefone"}</p>
  ${parcCli(id).some(q=>q.resta>0)?`<div class="grp">Parcelas em aberto</div><div class="list">${parcCli(id).filter(q=>q.resta>0).map(q=>{const v=q.combinado||q.venc,late=v<today();return`<div class="row s-${late?"late":"open"}"><span class="t">${q.ped} · ${q.n}/${q.de}</span><span class="v ${late?"out":"pend"}">${brl(q.resta)}<small>${late?"venceu ":"vence "}${fmtD(v)}</small></span></div>`}).join("")}</div>`:""}
  <div class="grp">Pedidos</div><div class="list">${ps.map(p=>`<button class="row s-ok" data-a="ped" data-v="${p.id}"><span class="t">${p.id} · ${fmtD(p.data)}</span><span class="v">${brl(pedTotal(p))}</span><span class="s">${p.itens.map(itNome).join(", ")}</span></button>`).join("")||`<p class="empty">Nenhum.</p>`}</div>
@@ -527,10 +575,10 @@ function fPedido(cid){const e=estq();const ts=S.tipos.filter(t=>t.ativo),fs=S.fa
   if(p.frete)S.fretes.push({id:nid(S.fretes,"T"),data:p.data,ref:p.id,desc:"Entrega "+cliente(p.cli).nome,km:0,valor:p.frete});
   S.demo=false;save();render();pedSheet(p.id,true)};
 }
-function pedSheet(id,novo){const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),tot=pedTotal(p);
- const txt=`*Pedido ${p.id} · ${S.cfg.empresa}*\n${c.nome}\n${p.itens.map(i=>`${itNome(i)}${i.un==="F"&&fardo(i.cod)?" ("+fdDesc(fardo(i.cod),i.qtd)+")":""} = ${brl(itPac(i)*i.preco)}`).join("\n")}\nTotal: ${brl(tot)}\nSaldo em aberto: ${brl(saldoCli(c.id))}${(p.parc||[]).length>1?"\nParcelas: "+p.parc.filter(q=>q.venc!==p.data).map(q=>fmtD(q.venc)+" "+brl(q.valor)).join(" · "):""}${assTxt(p.ass)}`;
- open(head(novo?"Pedido salvo":"Pedido "+p.id)+reciboBox("ped",p.id)+(p.obs?`<p class="hint">${esc(p.obs)}</p>`:"")+
- `<div class="wrap">${assBtn("ped",p.id,p.ass,novo)}${c.tel?`<a class="btn wa" href="${wa(c.tel,txt)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>`:""}<button class="btn" data-a="rShare">Compartilhar imagem</button><button class="btn" data-a="copy" data-v="${esc(txt)}">Copiar texto</button>${novo?`<button class="btn" data-a="undoClose">Desfazer</button>`:`<button class="btn del" data-a="delPed" data-v="${p.id}">Cancelar pedido</button>`}</div>`);drawInto("ped",p.id);
+function pedSheet(id,novo){const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),tot=pedTotal(p),lg=cliLang(c.id);
+ const txt=msgPed(p,lg);
+ open(head(novo?"Pedido salvo":"Pedido "+p.id)+reciboBox("ped",p.id)+langChips("ped",p.id,lg)+(p.obs?`<p class="hint">${esc(p.obs)}</p>`:"")+
+ `<div class="wrap">${assBtn("ped",p.id,p.ass,novo)}${c.tel?`<a class="btn wa" href="${wa(c.tel,txt)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>`:""}<button class="btn" data-a="rShare">Compartilhar imagem</button><button class="btn" data-a="copy" data-v="${esc(txt)}">Copiar texto</button>${novo?`<button class="btn" data-a="undoClose">Desfazer</button>`:`<button class="btn del" data-a="delPed" data-v="${p.id}">Cancelar pedido</button>`}</div>`);drawInto("ped",p.id,lg);
  if(novo)yay("Venda feita 🎉",`${brl(tot)} · ${c.nome.split(" ")[0]}`)}
 function fReceber(cid){const c0=cid||(S.cli.find(c=>saldoCli(c.id)>0.01)||S.cli[0]).id;
  open(head("Recebi de cliente")+`<form id="fRc"><label>Cliente</label><select name="cli">${opts(S.cli,c0,c=>[c.id,`${c.nome}${saldoCli(c.id)>0.01?" · deve "+brl(saldoCli(c.id)):""}`])}</select>
@@ -539,10 +587,10 @@ function fReceber(cid){const c0=cid||(S.cli.find(c=>saldoCli(c.id)>0.01)||S.cli[
  <button class="btn ok full" type="submit">Registrar recebimento</button></form>`);
  const f=$("#fRc"),up=()=>{const s=saldoCli(f.cli.value),v=+f.v.value||0;$("#rcC").innerHTML=`Deve <b>${brl(s)}</b>${v?` · depois fica <b>${brl(Math.max(0,s-v))}</b>`:""}`};f.cli.onchange=()=>{f.v.value=saldoCli(f.cli.value).toFixed(2);up()};f.v.oninput=up;f.cli.onchange();
  f.onsubmit=e=>{e.preventDefault();snap();const r={id:nid(S.rec,"R"),data:f.data.value,cli:f.cli.value,forma:f.forma.value,valor:+f.v.value,prox:f.prox.value,obs:""};S.rec.push(r);if(f.rep.checked){S.lanc=S.lanc||[];S.lanc.push({id:nid(S.lanc,"X"),data:r.data,tipo:"R",valor:r.valor,forma:r.forma,desc:"recebido de "+cliente(r.cli).nome,para:S.cfg.socio,ref:r.id})}S.demo=false;save();render();recR(r.id,true)}}
-function recR(id,novo){const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),s=saldoCli(r.cli);
- const txt=`*Recibo · ${S.cfg.empresa}*\nRecebi de ${c.nome} ${brl(r.valor)} (${r.forma}) em ${fmtD(r.data)}.\nSaldo: ${s>0.01?brl(s):"quitado ✅"}${r.prox&&s>0.01?"\nPróximo acerto: "+fmtD(r.prox):""}${assTxt(r.ass)}\nObrigado!`;
- open(head(novo?"Recebido":"Recibo")+reciboBox("rec",r.id)+
- `<div class="wrap">${assBtn("rec",r.id,r.ass,novo)}${c.tel?`<a class="btn wa" href="${wa(c.tel,txt)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>`:""}<button class="btn" data-a="rShare">Compartilhar imagem</button><button class="btn" data-a="copy" data-v="${esc(txt)}">Copiar texto</button>${novo?`<button class="btn" data-a="undoClose">Desfazer</button>`:`<button class="btn del" data-a="delRec" data-v="${r.id}">Apagar</button>`}</div>`);drawInto("rec",r.id);
+function recR(id,novo){const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),s=saldoCli(r.cli),lg=cliLang(c.id);
+ const txt=msgRec(r,lg);
+ open(head(novo?"Recebido":"Recibo")+reciboBox("rec",r.id)+langChips("rec",r.id,lg)+
+ `<div class="wrap">${assBtn("rec",r.id,r.ass,novo)}${c.tel?`<a class="btn wa" href="${wa(c.tel,txt)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>`:""}<button class="btn" data-a="rShare">Compartilhar imagem</button><button class="btn" data-a="copy" data-v="${esc(txt)}">Copiar texto</button>${novo?`<button class="btn" data-a="undoClose">Desfazer</button>`:`<button class="btn del" data-a="delRec" data-v="${r.id}">Apagar</button>`}</div>`);drawInto("rec",r.id,lg);
  if(novo&&r.valor)yay(s>0.01?"Recebido 💰":"Quitado ✅",`${brl(r.valor)} de ${c.nome.split(" ")[0]}`)}
 
 /* ================= recibo em imagem (formato post 1080×1350) ================= */
@@ -550,18 +598,26 @@ function extenso(v){const U=["","um","dois","três","quatro","cinco","seis","set
  const a9=n=>{if(n===100)return"cem";const c=Math.floor(n/100),r=n%100,p=[];if(c)p.push(C[c]);if(r<20){if(r)p.push(U[r])}else p.push(D[Math.floor(r/10)]+(r%10?" e "+U[r%10]:""));return p.join(" e ")};
  const reais=Math.floor(v+1e-9),cent=Math.round((v-reais)*100),p=[];const mil=Math.floor(reais/1000),r=reais%1000;if(mil)p.push(mil===1?"mil":a9(mil)+" mil");if(r)p.push(a9(r));
  let s=p.join(r&&(r<100||r%100===0)&&mil?" e ":" ");if(reais)s+=reais===1?" real":" reais";if(cent)s+=(reais?" e ":"")+a9(cent)+(cent===1?" centavo":" centavos");return s||"zero reais"}
+const esInt=n=>{const U=["","un","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","once","doce","trece","catorce","quince","dieciséis","diecisiete","dieciocho","diecinueve","veinte","veintiún","veintidós","veintitrés","veinticuatro","veinticinco","veintiséis","veintisiete","veintiocho","veintinueve"],D=["","","","treinta","cuarenta","cincuenta","sesenta","setenta","ochenta","noventa"],C=["","ciento","doscientos","trescientos","cuatrocientos","quinientos","seiscientos","setecientos","ochocientos","novecientos"];
+ const a99=n=>n<30?U[n]:D[Math.floor(n/10)]+(n%10?" y "+U[n%10]:""),a999=n=>n===100?"cien":(C[Math.floor(n/100)]+(n%100?" "+a99(n%100):"")).trim();
+ if(!n)return"cero";const mi=Math.floor(n/1e6),mil=Math.floor(n%1e6/1e3),r=n%1e3,p=[];if(mi)p.push(mi===1?"un millón":a999(mi)+" millones");if(mil)p.push(mil===1?"mil":a999(mil)+" mil");if(r)p.push(a999(r));return p.join(" ")};
+const zhInt=n=>{if(!n)return"零";const D="零壹贰叁肆伍陆柒捌玖",U=["","拾","佰","仟"],G=["","万","亿"],t=String(n);let r="",z=false;
+ for(let i=0;i<t.length;i++){const d=+t[i],pos=t.length-1-i,u=pos%4,g=Math.floor(pos/4);if(d===0)z=true;else{if(z)r+="零";z=false;r+=D[d]+U[u]}if(u===0&&g>0&&+t.slice(Math.max(0,i-3),i+1)>0)r+=G[g]}return r};
+const extensoL=(v,lang)=>{if(lang!=="es"&&lang!=="zh")return extenso(v);v=Math.round((+v||0)*100);const re=Math.floor(v/100),ce=v%100;
+ if(lang==="es"){if(!re&&!ce)return"cero reales";return(re?esInt(re)+(re===1?" real":" reales"):"")+(ce?(re?" con ":"")+esInt(ce)+(ce===1?" centavo":" centavos"):"")}
+ return(re?zhInt(re)+"雷亚尔":"")+(ce?zhInt(ce)+"分":re?"整":"零雷亚尔整")};
 const wrapTx=(c,t,x,y,w,lh)=>{const ws=String(t).split(" ");let l="";for(const p of ws){const tt=l?l+" "+p:p;if(c.measureText(tt).width>w&&l){c.fillText(l,x,y);y+=lh;l=p}else l=tt}if(l)c.fillText(l,x,y);return y+lh};
 const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
 const RSPEC={
- ped:id=>{const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),pa=(p.parc||[]).filter(q=>q.venc!==p.data);return{tit:"Pedido de venda",num:p.id,valor:pedTotal(p),stamp:"ENTREGUE",data:p.data,frase:`Entregamos a ${c.nome} a mercadoria abaixo${pa.length?`, com pagamento em ${pa.length}x`:""}.`,grid:[["Cliente",c.nome],["Entregue em",fmtD(p.data)],["Onde",c.ponto||c.local||"—"],["Peças",n0(pedPecas(p))]],itens:[...p.itens.map(i=>[itNome(i),brl(itPac(i)*i.preco),i.un==="F"&&fardo(i.cod)?fdDesc(fardo(i.cod),i.qtd):""]),...pa.map((q,i)=>[`${i+1}ª parcela · ${fmtD(q.venc)}`,brl(q.valor),""])],total:pedTotal(p),ass:p.ass,quem:c.nome}},
- rec:id=>{const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),s=saldoCli(r.cli);return{tit:"Recibo de pagamento",num:r.id,valor:r.valor,stamp:"PAGO",data:r.data,frase:`Recebi de ${c.nome} a quantia acima, referente à compra de estojos.`,grid:[["Cliente",c.nome],["Pago em",`${fmtD(r.data)} · ${r.forma}`]],itens:[["Valor pago",brl(r.valor),""],["Saldo que fica",s>0.01?brl(s):"quitado",""]],ass:r.ass,quem:S.cfg.dono}},
+ ped:(id,lang="pt")=>{const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),pa=(p.parc||[]).filter(q=>q.venc!==p.data),L=l=>tr(lang,l);return{lang,L:recL(lang),ext:extensoL(pedTotal(p),lang),tit:L("ped:tit"),num:p.id,valor:pedTotal(p),stamp:L("ped:stamp"),data:p.data,frase:tr(lang,"ped:frase",{nome:c.nome,parc:pa.length?tr(lang,"ped:parc",{n:pa.length}):""}),grid:[[L("g:cli"),c.nome],[L("g:entregue"),fmtDL(p.data,lang)],[L("g:onde"),c.ponto||c.local||"—"],[L("g:pecas"),n0(pedPecas(p))]],itens:[...p.itens.map(i=>[itNomeL(i,lang),brl(itPac(i)*i.preco),i.un==="F"&&fardo(i.cod)?fdDescL(fardo(i.cod),i.qtd,lang):""]),...pa.map((q,i)=>[tr(lang,"parcela",{n:i+1,d:fmtDL(q.venc,lang)}),brl(q.valor),""])],total:pedTotal(p),ass:p.ass,quem:c.nome}},
+ rec:(id,lang="pt")=>{const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),s=saldoCli(r.cli),L=l=>tr(lang,l);return{lang,L:recL(lang),ext:extensoL(r.valor,lang),tit:L("rec:tit"),num:r.id,valor:r.valor,stamp:L("rec:stamp"),data:r.data,frase:tr(lang,"rec:frase",{nome:c.nome}),grid:[[L("g:cli"),c.nome],[L("g:pago"),`${fmtDL(r.data,lang)} · ${formaL(r.forma,lang)}`]],itens:[[L("rec:valor"),brl(r.valor),""],[L("rec:saldo"),s>0.01?brl(s):L("quitado"),""]],ass:r.ass,quem:S.cfg.dono}},
  pagC:id=>{const p=S.pagC.find(x=>x.id===id),c=cos(p.cid),ls=S.lotes.filter(l=>l.cid===p.cid&&l.ret&&l.ret<=p.data).sort((a,b)=>a.ret<b.ret?1:-1).slice(0,3);return{tit:"Recibo de costura",num:p.id,valor:p.valor,stamp:"PAGO",data:p.data,frase:`${c.nome} recebeu de ${S.cfg.empresa} a quantia acima pela costura.`,grid:[["Costureira",c.nome],["Pago em",`${fmtD(p.data)} · ${p.forma}`]],itens:[...ls.map(l=>[`${mod(l.mod).curto} ${l.cor||""} · voltou ${fmtDc(l.ret)}`,`${n0(l.dev)} × ${brl(l.preco)}`,""]),["Saldo depois",brl(Math.max(0,saldoC(p.cid))),""]],ass:p.ass,quem:c.nome}},
  lote:id=>{const l=S.lotes.find(x=>x.id===id),c=cos(l.cid);return{tit:"Entrega de corte",num:l.id,big:n0(l.env)+" peças",sub:`${mod(l.mod).nome}${l.cor?" · "+l.cor:""}`,stamp:"CORTE",data:l.data,frase:`${c.nome} recebeu o corte abaixo para costurar.`,grid:[["Costureira",c.nome],["Entregue em",fmtD(l.data)]],itens:[["Costura por peça",brl(l.preco),""],["Valor se voltar tudo",brl(l.env*l.preco),""]],ass:l.ass,quem:c.nome}},
  rep:id=>{const l=S.lanc.find(x=>x.id===id);return{tit:"Repasse",num:l.id,valor:l.valor,stamp:"REPASSE",data:l.data,frase:`${l.para||S.cfg.socio} recebeu de ${S.cfg.dono} a quantia acima${l.desc?", referente a "+l.desc:""}.`,grid:[["Para",l.para||S.cfg.socio],["Em",`${fmtD(l.data)} · ${l.forma}`]],itens:[],ass:l.ass,quem:l.para||S.cfg.socio}}};
 async function drawRecibo(sp){
  try{await document.fonts.ready}catch(e){}
  const W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
- const T='Inter,system-ui,sans-serif',N='Montserrat,Inter,system-ui,sans-serif',NAVY="#0E2A5C",OR="#FF6A00",SUN="#FFC72C",INK="#1F1F1F",MUT="#5f6472",LINE="#eadfce",PAPER="#FBF6EF",X=72,R=W-72;
+ const T='Inter,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif',N='Montserrat,Inter,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif',NAVY="#0E2A5C",OR="#FF6A00",SUN="#FFC72C",INK="#1F1F1F",MUT="#5f6472",LINE="#eadfce",PAPER="#FBF6EF",X=72,R=W-72;
  const rr=(x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h)};
  const lab=(t,x,y)=>{c.fillStyle=MUT;c.font=`700 18px ${T}`;if("letterSpacing" in c)c.letterSpacing="2px";c.fillText(t.toUpperCase(),x,y);if("letterSpacing" in c)c.letterSpacing="0px"};
  const fit=(t,max,size,w,f)=>{let z=size;c.font=`${w} ${z}px ${f}`;while(c.measureText(t).width>max&&z>14){z--;c.font=`${w} ${z}px ${f}`}return z};
@@ -569,15 +625,15 @@ async function drawRecibo(sp){
  c.fillStyle=PAPER;c.fillRect(0,0,W,H);
  // cabeçalho
  hexL(X,58,70);c.fillStyle=NAVY;fit(sp.tit,560,40,"800",N);c.fillText(sp.tit,X+92,104);c.fillStyle=MUT;c.font=`600 20px ${T}`;c.fillText(S.cfg.empresa,X+92,134);
- c.font=`600 22px ${N}`;const nn="Nº "+sp.num;c.fillText(nn,R-c.measureText(nn).width,100);c.font=`500 18px ${T}`;const dd=fmtD(sp.data);c.fillText(dd,R-c.measureText(dd).width,130);
+ c.font=`600 22px ${N}`;const RL=sp.L||recL("pt"),DL=sp.lang||"pt";const nn=RL.num+sp.num;c.fillText(nn,R-c.measureText(nn).width,100);c.font=`500 18px ${T}`;const dd=fmtDL(sp.data,DL);c.fillText(dd,R-c.measureText(dd).width,130);
  // bloco do valor
  const vy=168;c.fillStyle=NAVY;rr(X,vy,R-X,220,30);c.fill();c.fillStyle=OR;rr(X,vy+206,R-X,14,7);c.fill();c.fillStyle=NAVY;c.fillRect(X,vy+190,R-X,18);
  const big=sp.big||brl(sp.valor);c.fillStyle="#fff";fit(big,560,100,"800",N);c.fillText(big,X+40,vy+122);
  c.fillStyle=SUN;c.fillRect(X+40,vy+136,Math.min(c.measureText(big).width,560),6);
- c.font=`600 21px ${T}`;c.fillStyle="#c9d3ea";wrapTx(c,sp.big?sp.sub:extenso(sp.valor),X+40,vy+176,580,26);
+ c.font=`600 21px ${T}`;c.fillStyle="#c9d3ea";wrapTx(c,sp.big?sp.sub:sp.ext||extenso(sp.valor),X+40,vy+176,580,26);
  // carimbo
  {const cx=R-148,cy=vy+110,r=92;c.save();c.translate(cx,cy);c.rotate(-0.2);c.strokeStyle=SUN;c.fillStyle=SUN;c.lineWidth=6;c.beginPath();c.arc(0,0,r,0,7);c.stroke();c.lineWidth=2.5;c.beginPath();c.arc(0,0,r-13,0,7);c.stroke();
-  c.textAlign="center";fit(sp.stamp,136,46,"800",N);c.fillText(sp.stamp,0,16);c.font=`700 17px ${T}`;c.fillText(fmtD(sp.data),0,50);c.font=`800 14px ${T}`;if("letterSpacing" in c)c.letterSpacing="3px";c.fillText("LOTEO",0,-40);if("letterSpacing" in c)c.letterSpacing="0px";c.textAlign="left";c.restore()}
+  c.textAlign="center";fit(sp.stamp,136,46,"800",N);c.fillText(sp.stamp,0,16);c.font=`700 17px ${T}`;c.fillText(fmtDL(sp.data,DL),0,50);c.font=`800 14px ${T}`;if("letterSpacing" in c)c.letterSpacing="3px";c.fillText("LOTEO",0,-40);if("letterSpacing" in c)c.letterSpacing="0px";c.textAlign="left";c.restore()}
  // frase
  let y=vy+220+64;c.fillStyle=INK;c.font=`500 29px ${T}`;y=wrapTx(c,sp.frase,X,y,R-X,40);
  // grade
@@ -586,19 +642,19 @@ async function drawRecibo(sp){
  if(sp.itens.length){c.strokeStyle=LINE;c.lineWidth=2;c.beginPath();c.moveTo(X,y-10);c.lineTo(R,y-10);c.stroke();y+=34;
   for(const[a,v,sub]of sp.itens.slice(0,7)){if(y>1030)break;c.fillStyle=INK;fit(a,(R-X)*.62,25,"600",T);const aw=c.measureText(a).width;c.fillText(a,X,y);c.font=`700 25px ${N}`;const vw=c.measureText(v).width;c.fillText(v,R-vw,y);
    c.fillStyle="#cbbf9f";for(let x=X+aw+14;x<R-vw-14;x+=12){c.beginPath();c.arc(x,y-7,2,0,7);c.fill()}y+=sub?30:44;if(sub){c.fillStyle=MUT;c.font=`500 19px ${T}`;c.fillText(sub,X,y);y+=36}}
-  if(sp.total!==undefined&&sp.itens.length>1){c.strokeStyle=NAVY;c.lineWidth=2;c.beginPath();c.moveTo(X,y-22);c.lineTo(R,y-22);c.stroke();y+=12;c.fillStyle=NAVY;c.font=`800 28px ${N}`;c.fillText("Total",X,y);const t=brl(sp.total);c.fillText(t,R-c.measureText(t).width,y)}}
+  if(sp.total!==undefined&&sp.itens.length>1){c.strokeStyle=NAVY;c.lineWidth=2;c.beginPath();c.moveTo(X,y-22);c.lineTo(R,y-22);c.stroke();y+=12;c.fillStyle=NAVY;c.font=`800 28px ${N}`;c.fillText(RL.total,X,y);const t=brl(sp.total);c.fillText(t,R-c.measureText(t).width,y)}}
  // assinatura
  const sy=1150,img=await loadImg(sp.ass&&sp.ass.img);if(img){const mw=460,mh=150,k=Math.min(mw/img.width,mh/img.height);c.globalCompositeOperation="multiply";c.drawImage(img,X,sy-mh+10+(mh-img.height*k),img.width*k,img.height*k);c.globalCompositeOperation="source-over"}
  c.strokeStyle=INK;c.lineWidth=2.5;c.beginPath();c.moveTo(X,sy+20);c.lineTo(X+520,sy+20);c.stroke();
- c.fillStyle=INK;fit(sp.ass?sp.ass.nome:sp.quem,520,27,"800",T);c.fillText(sp.ass?sp.ass.nome:sp.quem,X,sy+58);c.fillStyle=MUT;c.font=`500 19px ${T}`;c.fillText(sp.ass?`Assinado em ${fmtDH(sp.ass.quando)} · cód. ${sp.ass.cod}`:"Assinatura",X,sy+88);
+ c.fillStyle=INK;fit(sp.ass?sp.ass.nome:sp.quem,520,27,"800",T);c.fillText(sp.ass?sp.ass.nome:sp.quem,X,sy+58);c.fillStyle=MUT;c.font=`500 19px ${T}`;c.fillText(sp.ass?RL.assEm(fmtDHL(sp.ass.quando,DL),sp.ass.cod):RL.ass,X,sy+88);
  // picote + rodapé azul
  const py=1258;c.fillStyle="#ece2d0";for(let x=0;x<=W;x+=36){c.beginPath();c.arc(x,py,9,0,7);c.fill()}c.fillStyle=NAVY;c.fillRect(0,py+18,W,H-py-18);
- {const t1="Feito com ",t2="LOTEO",t3="  ·  Quem fabrica encontra. Quem vende cresce.";c.font=`500 21px ${T}`;const w1=c.measureText(t1).width,w3=c.measureText(t3).width;c.font=`800 21px ${N}`;const w2=c.measureText(t2).width;const x0=(W-(34+w1+w2+w3))/2,yy=py+66;hexL(x0,yy-22,26);
+ {const t1=RL.feito,t2="LOTEO",t3=RL.slogan;c.font=`500 21px ${T}`;const w1=c.measureText(t1).width,w3=c.measureText(t3).width;c.font=`800 21px ${N}`;const w2=c.measureText(t2).width;const x0=(W-(34+w1+w2+w3))/2,yy=py+66;hexL(x0,yy-22,26);
   c.fillStyle="#a9b4cc";c.font=`500 21px ${T}`;c.fillText(t1,x0+34,yy);c.fillStyle="#fff";c.font=`800 21px ${N}`;c.fillText(t2,x0+34+w1,yy);c.fillStyle=SUN;c.font=`600 21px ${T}`;c.fillText(t3,x0+34+w1+w2,yy)}
  return cv}
 let RCV=null,RNM="recibo";
 const reciboBox=(k,id)=>`<img id="rImg" alt="Recibo ${esc(id)}" style="width:100%;max-width:440px;aspect-ratio:1080/1350;display:block;margin:8px auto;border-radius:14px;box-shadow:0 6px 24px rgba(14,42,92,.18);background:#FBF6EF">`;
-async function drawInto(k,id){const cv=await drawRecibo(RSPEC[k](id));RCV=cv;RNM=`recibo-${id}`;const im=$("#rImg");if(im)im.src=cv.toDataURL("image/png")}
+async function drawInto(k,id,lang="pt"){const cv=await drawRecibo(RSPEC[k](id,lang));RCV=cv;RNM=`recibo-${id}`;const im=$("#rImg");if(im)im.src=cv.toDataURL("image/png")}
 async function rShare(){if(!RCV)return;const b=await new Promise(r=>RCV.toBlob(r,"image/png"));const file=new File([b],RNM+".png",{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:RNM});return}}catch(e){if(e&&e.name==="AbortError")return}
  try{await navigator.clipboard.write([new ClipboardItem({"image/png":b})]);toast("Imagem copiada. Cole na conversa do WhatsApp");return}catch(e){}
@@ -630,13 +686,14 @@ function lancSheet(id,novo){const l=S.lanc.find(x=>x.id===id);if(l.tipo!=="R"){o
 
 /* ================= assinatura na tela ================= */
 const ASS={
- ped:id=>{const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),pa=(p.parc||[]).filter(q=>q.venc!==p.data);return{rec:p,quem:c.nome,frase:`Recebi de ${S.cfg.empresa} a mercadoria do pedido ${p.id} (${n0(pedPecas(p))} peças, total ${brl(pedTotal(p))})${pa.length?` e vou pagar em ${pa.length}x: ${pa.map(q=>fmtDc(q.venc)+" "+brl(q.valor)).join(", ")}`:""}.`,volta:()=>pedSheet(id)}},
- rec:id=>{const r=S.rec.find(x=>x.id===id),c=cliente(r.cli);return{rec:r,quem:c.nome,frase:`Paguei ${brl(r.valor)} (${r.forma}) a ${S.cfg.empresa} em ${fmtD(r.data)}. Saldo que fica: ${brl(Math.max(0,saldoCli(r.cli)))}.`,volta:()=>recR(id)}},
+ ped:(id,lang="pt")=>{const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),pa=(p.parc||[]).filter(q=>q.venc!==p.data),f=l=>tr(l,"a:ped",{emp:S.cfg.empresa,id:p.id,pecas:n0(pedPecas(p)),total:brl(pedTotal(p)),parc:pa.length?tr(l,"a:pedParc",{n:pa.length,lista:pa.map(q=>fmtDcL(q.venc,l)+" "+brl(q.valor)).join(", ")}):""});return{rec:p,quem:c.nome,lang,frase:f(lang),frasePt:f("pt"),volta:()=>pedSheet(id)}},
+ rec:(id,lang="pt")=>{const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),f=l=>tr(l,"a:rec",{valor:brl(r.valor),forma:formaL(r.forma,l),emp:S.cfg.empresa,data:fmtDL(r.data,l),saldo:brl(Math.max(0,saldoCli(r.cli)))});return{rec:r,quem:c.nome,lang,frase:f(lang),frasePt:f("pt"),volta:()=>recR(id)}},
  pagC:id=>{const p=S.pagC.find(x=>x.id===id),c=cos(p.cid);return{rec:p,quem:c.nome,frase:`Recebi de ${S.cfg.empresa} ${brl(p.valor)} (${p.forma}) pela costura, em ${fmtD(p.data)}.`,volta:()=>recPC(id)}},
  rep:id=>{const l=S.lanc.find(x=>x.id===id);return{rec:l,quem:l.para||S.cfg.socio,frase:`Recebi de ${S.cfg.dono} ${brl(l.valor)} (${l.forma}) em ${fmtD(l.data)}${l.desc?", referente a "+l.desc:""}.`,volta:()=>lancSheet(id)}},
  lote:id=>{const l=S.lotes.find(x=>x.id===id),c=cos(l.cid);return{rec:l,quem:c.nome,frase:`Recebi o corte ${l.id}: ${n0(l.env)} peças de ${mod(l.mod).nome}${l.cor?" "+l.cor:""}, para costurar a ${brl(l.preco)} por peça.`,volta:()=>loteSheet(id)}}};
-function assinar(k,id){const A=ASS[k](id);
- open(head("Assine aqui","Use o dedo. Pode ser no seu celular, na hora da entrega.")+`<div class="decl">${esc(A.frase)}</div>
+const assLang=(k,id)=>k==="ped"?cliLang((S.ped.find(x=>x.id===id)||{}).cli):k==="rec"?cliLang((S.rec.find(x=>x.id===id)||{}).cli):"pt";
+function assinar(k,id){const A=ASS[k](id,assLang(k,id));
+ open(head("Assine aqui","Use o dedo. Pode ser no seu celular, na hora da entrega.")+`<div class="decl">${esc(A.frase)}</div>${A.lang&&A.lang!=="pt"?`<p class="hint decl-pt" style="margin:4px 2px 0;font-size:12px">${esc(A.frasePt)}</p>`:""}
  <label>Nome de quem assina</label><input id="sgN" value="${esc(A.quem)}" autocomplete="off">
  <div class="sigbox"><canvas id="sgC" aria-label="Espaço para desenhar a assinatura com o dedo"></canvas><div class="lin"></div><div class="ph2" id="sgPh">assine em cima da linha</div></div>
  <div class="err" id="sgE"></div>
@@ -649,9 +706,9 @@ function assinar(k,id){const A=ASS[k](id);
  cv.onpointerup=cv.onpointercancel=()=>on=false;
 }
 async function assOk(k,id){const cv=$("#sgC"),nome=$("#sgN").value.trim();if(!nome){$("#sgE").textContent="Escreva o nome de quem está assinando.";return}if((cv.n||0)<8){$("#sgE").textContent="Faça a assinatura no quadro branco.";return}
- const A=ASS[k](id),t=document.createElement("canvas"),w=360,h=Math.round(cv.height*w/cv.width);t.width=w;t.height=h;const tg=t.getContext("2d");tg.fillStyle="#fff";tg.fillRect(0,0,w,h);tg.drawImage(cv,0,0,w,h);
+ const A=ASS[k](id,assLang(k,id)),t=document.createElement("canvas"),w=360,h=Math.round(cv.height*w/cv.width);t.width=w;t.height=h;const tg=t.getContext("2d");tg.fillStyle="#fff";tg.fillRect(0,0,w,h);tg.drawImage(cv,0,0,w,h);
  const quando=new Date().toISOString();let cod="";try{const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode([k,id,nome,A.frase,quando].join("|")));cod=[...new Uint8Array(buf)].slice(0,4).map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase()}catch(e){cod=Math.random().toString(16).slice(2,10).toUpperCase()}
- snap();A.rec.ass={nome,frase:A.frase,quando,cod,img:t.toDataURL("image/png")};save();render();A.volta();yay("Assinado ✍",nome.split(" ")[0])}
+ snap();A.rec.ass={nome,frase:A.frase,quando,cod,img:t.toDataURL("image/png")};if(A.lang&&A.lang!=="pt")Object.assign(A.rec.ass,{lang:A.lang,frasePt:A.frasePt});save();render();A.volta();yay("Assinado ✍",nome.split(" ")[0])}
 
 /* ================= mais ================= */
 const TILES=[["caixa","Caixa e repasses","Entradas, despesas e o que foi para o seu pai","M3 6h18v12H3z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],["modelos","Modelos e preços","Costura por peça e preço de venda","M4 7h16v10H4z|M8 7v10"],["tipos","Pacotes e fardos","O que vai em cada pacote","M3 8l9-4 9 4-9 4z|M3 8v8l9 4 9-4V8"],["costs","Costureiras","Telefone, Pix, ativa ou não","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4 21c1-4 4-6 8-6s7 2 8 6"],["relat","Relatórios","Produção, custo por peça e vendas","M4 20V10M10 20V4M16 20v-7M22 20H2"],["fretes","Fretes e entregas","Quanto gastou levando mercadoria","M3 7h11v9H3z|M14 10h4l3 3v3h-7"],["empresa","Minha fábrica","Nome, Pix, meta e prazos","M4 21V8l8-5 8 5v13|M9 21v-6h6v6"],["backup","Backup","Copiar ou restaurar os dados","M12 3v12|M7 10l5 5 5-5|M4 21h16"],["plano","Já está no LOTEO?","Planos para outras fábricas","M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z"]];
@@ -709,7 +766,7 @@ function fLote(id){const l=S.lotes.find(x=>x.id===id);open(head("Corrigir corte 
 const TABS=["inicio","costura","estoque","vendas","mais"];
 function goTab(v){tab=v;$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$("#tabs").style.setProperty("--ti",TABS.indexOf(v));$("main").scrollTop=0;try{location.hash=v==="inicio"?"":v}catch(e){}}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v;
- const map={tab:()=>{close();goTab(v)},close,cos:()=>cosSheet(v),lote:()=>loteSheet(v),fEnviar:()=>fEnviar(v),fRetirar:()=>fRetirar(v),fPagarC:()=>fPagarC(v),recPC:()=>recPC(v),fEmbalar,fFardo,fContar:()=>fContar(v),fPedido:()=>fPedido(v),fReceber:()=>fReceber(v),cli:()=>cliSheet(v),fCli:()=>fCli(v),impCont:()=>impCont(),impAdd:()=>impAdd(),ped:()=>pedSheet(v),recR:()=>recR(v),m:()=>mais(v),fCos:()=>fCos(v),fTipo:()=>fTipo(v),rShare,caixa,fRep,fLanc:()=>fLanc(v),lanc:()=>lancSheet(v),cxM:()=>{const[y,m]=cxM.split("-").map(Number),d=new Date(y,m-1+(+v),1);cxM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;caixa()},delLanc:()=>{snap();S.lanc=S.lanc.filter(x=>x.id!==v);save();render();caixa();toast("Apagado")},fFdTipo:()=>fFdTipo(v),fCompra:()=>fCompra(v),fIns,fLote:()=>fLote(v),
+ const map={tab:()=>{close();goTab(v)},close,cos:()=>cosSheet(v),lote:()=>loteSheet(v),fEnviar:()=>fEnviar(v),fRetirar:()=>fRetirar(v),fPagarC:()=>fPagarC(v),recPC:()=>recPC(v),fEmbalar,fFardo,fContar:()=>fContar(v),fPedido:()=>fPedido(v),fReceber:()=>fReceber(v),cli:()=>cliSheet(v),fCli:()=>fCli(v),impCont:()=>impCont(),lang:()=>{const[k,id,l]=v.split("|"),cid=k==="ped"?(S.ped.find(x=>x.id===id)||{}).cli:k==="rec"?(S.rec.find(x=>x.id===id)||{}).cli:id,c=S.cli.find(x=>x.id===cid);if(!c)return;c.lang=l;save();if(k==="ped")pedSheet(id);else if(k==="rec")recR(id);else cliSheet(id)},impAdd:()=>impAdd(),ped:()=>pedSheet(v),recR:()=>recR(v),m:()=>mais(v),fCos:()=>fCos(v),fTipo:()=>fTipo(v),rShare,caixa,fRep,fLanc:()=>fLanc(v),lanc:()=>lancSheet(v),cxM:()=>{const[y,m]=cxM.split("-").map(Number),d=new Date(y,m-1+(+v),1);cxM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;caixa()},delLanc:()=>{snap();S.lanc=S.lanc.filter(x=>x.id!==v);save();render();caixa();toast("Apagado")},fFdTipo:()=>fFdTipo(v),fCompra:()=>fCompra(v),fIns,fLote:()=>fLote(v),
   cF:()=>{cF=v;rCostura()},eF:()=>{eF=v;rEstoque()},vF:()=>{vF=v;rVendas()},
   undoClose:()=>{close();undo()},assinar:()=>{const[k,id]=v.split("|");assinar(k,id)},sgOk:()=>{const[k,id]=v.split("|");assOk(k,id)},sgLimpa:()=>{const cv=$("#sgC");cv.getContext("2d").clearRect(0,0,cv.width,cv.height);cv.n=0;$("#sgPh").hidden=false},
   fechar:()=>{snap();const l=S.lotes.find(x=>x.id===v);l.obs=(l.obs?l.obs+" · ":"")+`Encerrado com ${n0(lNaRua(l))} faltando`;l.fech=true;commit("Corte encerrado")},
