@@ -305,7 +305,33 @@ const normCor=c=>{c=String(c||"").trim();if(!c)return"Sem cor";c=c[0].toUpperCas
 const KEY="costuri_v1";let S,hist=[];
 try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||S.v!==2)S=SEED();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}$("#sync").textContent="Salvo neste aparelho"};
+const save=()=>{if(NUVEM){$("#sync").textContent="Do WhatsApp · só leitura";toast("No modo WhatsApp, o que você muda aqui ainda não é salvo.");return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}$("#sync").textContent="Salvo neste aparelho"};
+/* ===== conta do WhatsApp (robô) =====
+   O robô manda, depois do PIN, um link app.madrugo.com.br/#entrar=TOKEN&robo=URL.
+   O app troca o token por uma sessão e lê os dados da conta. Os dados deste aparelho ficam guardados, intactos. */
+const NKEY="madrugo_nuvem";let NUVEM=null;
+const roboOk=u=>{try{const x=new URL(u);if(x.protocol==="http:"&&/^(127\.0\.0\.1|localhost)$/.test(x.hostname))return true;return x.protocol==="https:"&&(/\.onrender\.com$/.test(x.hostname)||/(^|\.)madrugo\.com\.br$/.test(x.hostname))}catch(e){return false}};
+const nuvemLer=()=>{try{const n=JSON.parse(localStorage.getItem(NKEY)||"null");return n&&roboOk(n.robo)&&n.sessao?n:null}catch(e){return null}};
+async function nuvemEntrar(){
+ const m=(location.hash||"").match(/^#entrar=([A-Za-z0-9_-]+)&robo=([^&]+)$/);if(!m)return;
+ history.replaceState(null,"",location.pathname+location.search);
+ const robo=decodeURIComponent(m[2]);if(!roboOk(robo)){toast("Link inválido.");return}
+ try{const r=await fetch(robo+"/entrar/"+m[1],{method:"POST"});if(!r.ok)throw 0;const j=await r.json();localStorage.setItem(NKEY,JSON.stringify({robo,sessao:j.sessao}))}
+ catch(e){toast("Esse link já foi usado ou venceu. Peça outro: mande “link” pro MadruGO.")}
+}
+async function nuvemCarregar(){
+ const n=nuvemLer();if(!n)return false;
+ $("#sync").textContent="Buscando seus dados do WhatsApp…";
+ try{const r=await fetch(n.robo+"/api/estado",{headers:{Authorization:"Bearer "+n.sessao}});
+  if(r.status===401){localStorage.removeItem(NKEY);toast("Sua entrada venceu. Mande “link” pro MadruGO pra entrar de novo.");return false}
+  if(!r.ok)throw 0;const e=await r.json();if(!e||e.v!==2)throw 0;
+  NUVEM=n;S=e;hist=[];$("#sync").textContent="Do WhatsApp · só leitura";return true}
+ catch(e){$("#sync").textContent="";toast("Não consegui buscar seus dados agora. Mostrando os deste aparelho.");return false}
+}
+function nuvemSair(){localStorage.removeItem(NKEY);location.reload()}
+function nuvemTela(){open(head(NUVEM?"Conectado ao WhatsApp":"Entrar com o WhatsApp",NUVEM?"Você está vendo o que anotou pelo robô.":"Veja aqui o que você anotou pelo robô do MadruGO.")+(NUVEM
+ ?`<p class="muted">Por enquanto é só para ver. O que você muda aqui ainda não é salvo. Os dados que já estavam neste aparelho continuam guardados.</p><button class="btn full" data-a="nuvemSair" style="margin-top:14px">Sair e voltar aos dados deste aparelho</button>`
+ :`<ol style="line-height:1.7;padding-left:1.2em"><li>No WhatsApp, mande <b>link</b> pro MadruGO.</li><li>Ele pede o seu <b>PIN</b>. Responda com ele.</li><li>Toque no link que chegar <b>neste aparelho</b>, ou abra ele no navegador do computador. O link vale 15 minutos e uma vez só.</li></ol><p class="muted">Os dados que já estão neste aparelho não são apagados.</p>`))}
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>20)hist.shift()};
 const undo=()=>{const h=hist.pop();if(h){S=JSON.parse(h);save();render();toast("Desfeito")}};
 const nid=(arr,p,pad=4)=>{let m=0;arr.forEach(x=>{const n=parseInt(String(x.id).replace(/\D/g,""),10);if(n>m)m=n});return p+String(m+1).padStart(pad,"0")};
@@ -362,7 +388,7 @@ const opts=(arr,sel,f)=>arr.map(x=>{const[v,l]=f(x);return`<option value="${esc(
 const commit=(msg,big)=>{save();render();close();if(big)yay(big[0],big[1]);else toast(msg,true)};
 
 function render(){
- $("#sync").textContent=S.demo?"Dados da planilha":"Salvo no aparelho";
+ $("#sync").textContent=NUVEM?"Do WhatsApp · só leitura":S.demo?"Dados da planilha":"Salvo no aparelho";
  rInicio();rCostura();rEstoque();rVendas();rMais();
 }
 
@@ -717,9 +743,10 @@ async function assOk(k,id){const cv=$("#sgC"),nome=$("#sgN").value.trim();if(!no
  snap();A.rec.ass={nome,frase:A.frase,quando,cod,img:t.toDataURL("image/png")};if(A.lang&&A.lang!=="pt")Object.assign(A.rec.ass,{lang:A.lang,frasePt:A.frasePt});save();render();A.volta();yay("Assinado ✍",nome.split(" ")[0])}
 
 /* ================= mais ================= */
-const TILES=[["caixa","Caixa e repasses","Entradas, despesas e o que foi para o seu pai","M3 6h18v12H3z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],["modelos","Modelos e preços","Costura por peça e preço de venda","M4 7h16v10H4z|M8 7v10"],["tipos","Pacotes e fardos","O que vai em cada pacote","M3 8l9-4 9 4-9 4z|M3 8v8l9 4 9-4V8"],["costs","Costureiras","Telefone, Pix, ativa ou não","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4 21c1-4 4-6 8-6s7 2 8 6"],["relat","Relatórios","Produção, custo por peça e vendas","M4 20V10M10 20V4M16 20v-7M22 20H2"],["fretes","Fretes e entregas","Quanto gastou levando mercadoria","M3 7h11v9H3z|M14 10h4l3 3v3h-7"],["empresa","Minha fábrica","Nome, Pix, meta e prazos","M4 21V8l8-5 8 5v13|M9 21v-6h6v6"],["backup","Backup","Copiar ou restaurar os dados","M12 3v12|M7 10l5 5 5-5|M4 21h16"],["plano","Já está no MadruGO?","Planos para outras fábricas","M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z"]];
+const TILES=[["whats","Entrar com o WhatsApp","Ver aqui o que você anotou pelo robô","M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"],["caixa","Caixa e repasses","Entradas, despesas e o que foi para o seu pai","M3 6h18v12H3z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],["modelos","Modelos e preços","Costura por peça e preço de venda","M4 7h16v10H4z|M8 7v10"],["tipos","Pacotes e fardos","O que vai em cada pacote","M3 8l9-4 9 4-9 4z|M3 8v8l9 4 9-4V8"],["costs","Costureiras","Telefone, Pix, ativa ou não","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4 21c1-4 4-6 8-6s7 2 8 6"],["relat","Relatórios","Produção, custo por peça e vendas","M4 20V10M10 20V4M16 20v-7M22 20H2"],["fretes","Fretes e entregas","Quanto gastou levando mercadoria","M3 7h11v9H3z|M14 10h4l3 3v3h-7"],["empresa","Minha fábrica","Nome, Pix, meta e prazos","M4 21V8l8-5 8 5v13|M9 21v-6h6v6"],["backup","Backup","Copiar ou restaurar os dados","M12 3v12|M7 10l5 5 5-5|M4 21h16"],["plano","Já está no MadruGO?","Planos para outras fábricas","M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z"]];
 function rMais(){$("#mGrid").innerHTML=TILES.map(([k,t,s,d])=>`<button class="mTile" data-a="m" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.split("|").map(p=>`<path d="${p}"/>`).join("")}</svg><b>${t}</b><small>${s}</small></button>`).join("")+`<div class="demo" style="grid-column:1/-1">${S.demo?"Você está vendo os dados importados da planilha <b>Fábrica de Estojos</b> (2026). Tudo fica salvo só neste aparelho até ligarmos o banco online.":"Os dados ficam salvos neste aparelho até ligarmos o banco online."}</div>`}
 function mais(k){
+ if(k==="whats"){nuvemTela();return}
  if(k==="caixa"){caixa();return}
  if(k==="modelos"){open(head("Modelos e preços","Valem como sugestão ao enviar corte e ao vender.")+`<form id="fMo">${S.modelos.map(m=>`<div class="card" style="border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0"><label>Nome</label><input data-id="${m.id}" data-f="nome" value="${esc(m.nome)}"><div class="two"><div><label>Costura por peça</label><input data-id="${m.id}" data-f="costura" type="number" step="0.01" value="${m.costura}"></div><div><label>Venda por pacote</label><input data-id="${m.id}" data-f="preco" type="number" step="0.01" value="${m.preco}"></div></div></div>`).join("")}<button type="button" class="btn sm" data-a="addMod">+ Modelo</button><button class="btn pri full" type="submit" style="margin-top:14px">Salvar</button></form>`);
   $("#fMo").onsubmit=e=>{e.preventDefault();snap();$$("#fMo [data-id]").forEach(i=>{const m=S.modelos.find(x=>x.id===i.dataset.id);m[i.dataset.f]=i.type==="number"?+i.value:i.value});commit("Modelos salvos")};return}
@@ -779,7 +806,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(
   delLote:()=>{snap();S.lotes=S.lotes.filter(x=>x.id!==v);commit("Corte apagado")},delPC:()=>{snap();S.pagC=S.pagC.filter(x=>x.id!==v);commit("Pagamento apagado")},delRec:()=>{snap();S.rec=S.rec.filter(x=>x.id!==v);commit("Recebimento apagado")},
   delPed:()=>{snap();const p=S.ped.find(x=>x.id===v);p.status="Cancelado";S.mov.filter(m=>m.ref===v).forEach(m=>S.mov.push({...m,q:-m.q,op:"Cancelamento",data:today()}));commit("Pedido cancelado e estoque devolvido")},
   addIt:()=>{const f=$("#fPe"),t=S.tipos.find(t=>t.ativo);$("#its").insertAdjacentHTML("beforeend",f.line("P:"+t.cod,20,mod(t.mod).preco));f.dispatchEvent(new Event("input"))},rmIt:()=>{if($$("#its .it").length>1){b.closest(".it").remove();$("#fPe").dispatchEvent(new Event("input"))}},
-  addMod:()=>{snap();S.modelos.push({id:nid(S.modelos,"m",1),nome:"Novo modelo",curto:"N"+(S.modelos.length+1),costura:0,preco:0});save();mais("modelos")},
+  nuvemSair:()=>nuvemSair(),addMod:()=>{snap();S.modelos.push({id:nid(S.modelos,"m",1),nome:"Novo modelo",curto:"N"+(S.modelos.length+1),costura:0,preco:0});save();mais("modelos")},
   copy:async()=>{try{await navigator.clipboard.writeText(v);toast("Copiado")}catch(e){toast("Não deu para copiar aqui")}},
   copyEl:async()=>{const el=$(v);el.select();try{await navigator.clipboard.writeText(el.value);toast("Backup copiado")}catch(e){toast("Selecionei o texto: copie com o dedo")}},
   restore:()=>{try{const d=JSON.parse($("#bk").value);if(d.v!==2||!d.lotes)throw 0;snap();S=d;commit("Backup restaurado")}catch(e){$("#bkE").textContent="Esse texto não é um backup do MadruGO."}},
@@ -791,7 +818,7 @@ $("#toastB").onclick=()=>{$("#toast").style.display="none";undo()};
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")close()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 $("#vq").addEventListener("input",rVendas);
-render();const h0=(location.hash||"").slice(1);if(TABS.includes(h0))goTab(h0);
+(async()=>{await nuvemEntrar();await nuvemCarregar();render();const h0=(location.hash||"").slice(1);if(TABS.includes(h0))goTab(h0)})();
 }
 </script>
 </body>
