@@ -374,6 +374,49 @@ function juntar(d){
 
 /* ================= contas ================= */
 const mod=id=>S.modelos.find(m=>m.id===id)||{nome:"?",curto:"?",costura:0,preco:0};
+/* ===== insumos: ficha técnica (o que vai em cada peça), baixa no corte, quanto dá para cortar e médias =====
+   Ideia do ERPNext/Odoo (ficha técnica = "bill of materials"): cada modelo tem a receita; o corte consome a receita × peças.
+   Zíper é comprado por metro e cortado em tiras (padrão 27 cm). Linha pode ser "1 cone rende N peças". */
+const nmI=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+const insDe=id=>S.ins.find(i=>i.id===id);
+const r4=v=>Math.round(v*1e4)/1e4;
+const fq=v=>(+v||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
+function insPrep(){S.ins=S.ins||[];S.insMov=S.insMov||[];if(!S.modelos)return;
+ const acha=n=>S.ins.find(i=>nmI(i.nome)===nmI(n));
+ let z=acha("Zíper");if(!z){z={id:nid(S.ins,"I"),nome:"Zíper",un:"m",est:0,min:0,preco:0};S.ins.push(z)}else if(z.un==="un"&&!z.est)z.un="m";
+ let c=acha("Cursor");if(!c){c={id:nid(S.ins,"I"),nome:"Cursor",un:"un",est:0,min:0,preco:0};S.ins.push(c)}
+ S.modelos.forEach(m=>{if(m.ficha)return;const n=+((/(\d)\s*z/i.exec(m.curto||"")||/(\d)\s*z[ií]per/i.exec(m.nome||"")||[])[1]||0);m.ficha=n?[{ins:z.id,q:n,cm:27},{ins:c.id,q:n}]:[]})}
+const consPeca=mid=>((mod(mid).ficha)||[]).map(f=>({ins:f.ins,q:f.rende>0?1/f.rende:f.cm>0?(+f.q||0)*f.cm/100:+f.q||0,f})).filter(x=>x.q>0&&insDe(x.ins));
+function podeFazer(mid){let n=Infinity,lim="";consPeca(mid).forEach(x=>{const i=insDe(x.ins),k=Math.floor((Math.max(0,+i.est||0)+1e-9)/x.q);if(k<n){n=k;lim=i.nome}});return n===Infinity?null:{n,lim}}
+const insTxt=(x,n)=>{const i=insDe(x.ins),q=x.q*n;return`${fq(q)} ${esc(i.un)} de ${esc(i.nome.toLowerCase())}${x.f.cm>0?` (${fq((+x.f.q||0)*n)} tiras de ${fq(x.f.cm)} cm)`:""}`};
+function insUso(mid,n){const cs=consPeca(mid);if(!n||!cs.length)return"";const falta=cs.filter(x=>x.q*n>(+insDe(x.ins).est||0)+1e-9);
+ return`<br>Vai usar: ${cs.map(x=>insTxt(x,n)).join(" · ")}`+(falta.length?`<br><b style="color:var(--late,#e5484d)">Falta ${falta.map(x=>{const i=insDe(x.ins);return`${fq(r4(x.q*n-(+i.est||0)))} ${esc(i.un)} de ${esc(i.nome.toLowerCase())}`}).join(" e ")}</b> no estoque. Dá para enviar assim mesmo.`:"")}
+function insBaixa(l){consPeca(l.mod).forEach(x=>{const i=insDe(x.ins),q=r4(x.q*l.env);i.est=r4((+i.est||0)-q);S.insMov.push({data:l.data,ins:i.id,q:-q,op:"Corte",ref:l.id})})}
+function insVolta(lid){(S.insMov||[]).filter(m=>m.ref===lid).forEach(m=>{const i=insDe(m.ins);if(i)i.est=r4((+i.est||0)-m.q)});S.insMov=(S.insMov||[]).filter(m=>m.ref!==lid)}
+function medias(){const t=today(),d=new Date(t+"T12:00"),meses=[];for(let k=1;k<=12;k++){const x=new Date(d.getFullYear(),d.getMonth()-k,1);meses.push(x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0"))}
+ const prod={},vend={},porMod={};S.lotes.forEach(l=>{const m=(l.ret||"").slice(0,7);if(meses.includes(m)&&+l.dev>0){prod[m]=(prod[m]||0)+(+l.dev);porMod[l.mod]=(porMod[l.mod]||0)+(+l.dev)}});
+ S.ped.forEach(p=>{const m=(p.data||"").slice(0,7);if(meses.includes(m)){const q=pedPecas(p);if(q>0)vend[m]=(vend[m]||0)+q}});
+ const sum=o=>Object.values(o).reduce((a,b)=>a+b,0),mesesProd=Object.keys(prod).length,mesesVenda=Object.keys(vend).length;
+ const prodMedia=mesesProd?Math.round(sum(prod)/mesesProd):0,vendaMedia=mesesVenda?Math.round(sum(vend)/mesesVenda):0;
+ const e=estq();let estoqueHoje=0;Object.entries(e).forEach(([k,q])=>{estoqueHoje+=keyPecas(k,q)});
+ const naRua=S.lotes.filter(lAberto).reduce((a,l)=>a+lNaRua(l),0);
+ const diasRest=Math.round((new Date(d.getFullYear(),11,31,12)-d)/864e5),saldo=prodMedia-vendaMedia;
+ const totMod=sum(porMod)||0;
+ const ins=S.ins.map(i=>{let consMes=0;Object.entries(porMod).forEach(([m,q])=>{const x=consPeca(m).find(c=>c.ins===i.id);if(x)consMes+=prodMedia*(q/totMod)*x.q});consMes=r4(consMes);
+  return{id:i.id,nome:i.nome,un:i.un,est:+i.est||0,consMes,dias:consMes>0?Math.floor((Math.max(0,+i.est||0))/(consMes/30.4)):null,comprar:consMes>0?Math.max(0,r4(consMes-(+i.est||0))):0}});
+ return{prodMedia,mesesProd,vendaMedia,mesesVenda,estoqueHoje,naRua,diasRest,fimAno:Math.round(estoqueHoje+saldo*diasRest/30.4),em12:Math.round(estoqueHoje+saldo*12),ins,serie:meses.slice().reverse().map(m=>({m,p:prod[m]||0,v:vend[m]||0}))}}
+function fFicha(){insPrep();open(head("Ficha técnica","O que vai em cada peça. Quando você envia um corte, o app tira isso do estoque.")+`<form id="fFi">${S.modelos.map(m=>`<div class="grp">${esc(m.nome)}</div>${S.ins.map(i=>{const f=(m.ficha||[]).find(x=>x.ins===i.id)||{};const metro=i.un==="m";
+  return`<div class="two" style="align-items:end"><div><label>${esc(i.nome)} ${metro?"(tiras por peça)":"("+esc(i.un)+" por peça)"}</label><input data-m="${m.id}" data-i="${i.id}" data-f="q" type="number" step="0.001" inputmode="decimal" value="${f.q||""}" placeholder="0"></div><div><label>${metro?"Tamanho da tira (cm)":"ou 1 "+esc(i.un)+" rende (peças)"}</label><input data-m="${m.id}" data-i="${i.id}" data-f="${metro?"cm":"rende"}" type="number" step="0.1" inputmode="decimal" value="${(metro?f.cm:f.rende)||""}" placeholder="${metro?"27":"—"}"></div></div>`}).join("")}`).join("")}
+ <p class="hint">Linha: se 1 cone dá para uns 500 estojos, deixe "por peça" vazio e escreva 500 em "rende". Zíper: o estoque fica em metros; a tira é o pedaço que vai em cada estojo.</p><button class="btn pri full" type="submit">Salvar ficha</button></form>`);
+ $("#fFi").onsubmit=e=>{e.preventDefault();snap();S.modelos.forEach(m=>{m.ficha=S.ins.map(i=>{const g=k=>{const el=$(`#fFi [data-m="${m.id}"][data-i="${i.id}"][data-f="${k}"]`);return el?+el.value||0:0};const it={ins:i.id,q:g("q")};if(i.un==="m"){it.cm=g("cm")||(it.q?27:0)}else{const r=g("rende");if(r)it.rende=r}return it}).filter(it=>it.q>0||it.rende>0)});commit("Ficha técnica salva")}}
+function fMedias(){const M=medias(),mx=Math.max(1,...M.serie.map(x=>Math.max(x.p,x.v)));
+ const prev=(v,quando)=>v>=0?`<b>${n0(v)}</b> peças ${quando}`:`<b style="color:var(--late,#e5484d)">faltam ${n0(-v)}</b> peças ${quando}`;
+ open(head("Médias e previsão","Últimos 12 meses fechados. A média conta só os meses em que teve movimento.")+`
+ <div class="calc">Produção: <b>${n0(M.prodMedia)}</b> peças por mês <small>(${M.mesesProd} ${M.mesesProd===1?"mês":"meses"} com produção)</small><br>Vendas: <b>${n0(M.vendaMedia)}</b> peças por mês <small>(${M.mesesVenda} ${M.mesesVenda===1?"mês":"meses"} com venda)</small><br>Guardado hoje: <b>${n0(M.estoqueHoje)}</b> · com as costureiras: <b>${n0(M.naRua)}</b></div>
+ <div class="calc">Se manter o ritmo: ${prev(M.fimAno,"no fim do ano")} · ${prev(M.em12,"daqui a 12 meses")}.${M.prodMedia<M.vendaMedia?" Você vende mais do que produz: o estoque vai acabar.":""}</div>
+ <div class="grp">Mês a mês</div><div class="list">${M.serie.filter(x=>x.p||x.v).map(x=>`<div class="row s-acc"><span class="t">${MES[+x.m.slice(5)-1]} ${x.m.slice(2,4)}</span><span class="v">${n0(x.p)}<small>feitas · ${n0(x.v)} vendidas</small></span><span class="s"><span style="display:inline-block;height:6px;border-radius:3px;background:var(--acc,#f5b301);width:${Math.round(x.p/mx*100)}%"></span></span></div>`).join("")||`<p class="empty">Sem produção nem venda nos últimos 12 meses.</p>`}</div>
+ <div class="grp">Insumos no ritmo de hoje</div><div class="list">${M.ins.map(i=>`<div class="row s-${i.dias!==null&&i.dias<15?"late":"ok"}"><span class="t">${esc(i.nome)}</span><span class="v">${fq(i.est)} ${esc(i.un)}<small>${i.consMes?"gasta "+fq(i.consMes)+" "+esc(i.un)+"/mês":"sem ficha"}</small></span><span class="s">${i.dias===null?"Preencha a ficha técnica para saber quanto dura.":i.dias<1?"Acabou. Para um mês, compre "+fq(i.comprar)+" "+esc(i.un)+".":"Dá para uns "+i.dias+" dias"+(i.comprar>0?" · para um mês, compre "+fq(i.comprar)+" "+esc(i.un):"")}</span></div>`).join("")}</div>`)}
+
 const tipo=c=>S.tipos.find(t=>t.cod===c);
 const fardo=c=>S.fardos.find(f=>f.cod===c);
 const fdPac=f=>Object.values(f.comp).reduce((a,b)=>a+b,0);
@@ -423,7 +466,7 @@ const head=(t,sub)=>`<div class="ph"><div><h2>${esc(t)}</h2>${sub?`<p class="hin
 const opts=(arr,sel,f)=>arr.map(x=>{const[v,l]=f(x);return`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(l)}</option>`}).join("");
 const commit=(msg,big)=>{save();render();close();if(big)yay(big[0],big[1]);else toast(msg,true)};
 
-function render(){
+function render(){insPrep();
  $("#sync").textContent=NUVEM?"Do WhatsApp · só leitura":S.demo?"Dados da planilha":"Salvo no aparelho";
  rInicio();rCostura();rEstoque();rVendas();rMais();
 }
@@ -577,9 +620,9 @@ function fEnviar(cid){const m=S.modelos[1]||S.modelos[0];
  <div class="calc" id="eCalc"></div>
  <datalist id="cores">${["Preto","Azul","Vermelho","Rosa","Colorido","Camuflado"].map(c=>`<option value="${c}">`).join("")}</datalist>
  <button class="btn pri full" type="submit">Registrar corte enviado</button></form>`);
- const f=$("#fE"),up=()=>{const md=mod(f.mod.value);const last=S.lotes.filter(l=>l.cid===f.cid.value&&l.mod===md.id).sort((a,b)=>a.data<b.data?1:-1)[0];if(!f.preco.dataset.t)f.preco.value=(last?last.preco:md.costura)||"";const q=+f.env.value||0,p=+f.preco.value||0;$("#eCalc").innerHTML=q?`Quando voltar tudo: <b>${brl(q*p)}</b> de costura · ${n1(fardosEq(md.id,q))} fardos`:"Digite a quantidade para ver quanto vai custar."};
+ const f=$("#fE"),up=()=>{const md=mod(f.mod.value);const last=S.lotes.filter(l=>l.cid===f.cid.value&&l.mod===md.id).sort((a,b)=>a.data<b.data?1:-1)[0];if(!f.preco.dataset.t)f.preco.value=(last?last.preco:md.costura)||"";const q=+f.env.value||0,p=+f.preco.value||0;$("#eCalc").innerHTML=q?`Quando voltar tudo: <b>${brl(q*p)}</b> de costura · ${n1(fardosEq(md.id,q))} fardos`+insUso(md.id,q):"Digite a quantidade para ver quanto vai custar."};
  f.preco.oninput=()=>{f.preco.dataset.t=1;up()};f.cid.onchange=f.mod.onchange=()=>{delete f.preco.dataset.t;up()};f.env.oninput=up;up();
- f.onsubmit=e=>{e.preventDefault();snap();const l={id:nid(S.lotes,"L"),data:f.data.value,cid:f.cid.value,mod:f.mod.value,cor:f.cor.value.trim(),env:+f.env.value,dev:0,def:0,preco:+f.preco.value,aj:0,ret:"",obs:""};S.lotes.push(l);S.demo=false;save();render();loteSheet(l.id);yay("Corte enviado ✂",`${n0(l.env)} peças com ${cos(l.cid).nome.split(" ")[0]} · peça para ela assinar`)};
+ f.onsubmit=e=>{e.preventDefault();snap();const l={id:nid(S.lotes,"L"),data:f.data.value,cid:f.cid.value,mod:f.mod.value,cor:f.cor.value.trim(),env:+f.env.value,dev:0,def:0,preco:+f.preco.value,aj:0,ret:"",obs:""};S.lotes.push(l);insBaixa(l);S.demo=false;save();render();loteSheet(l.id);yay("Corte enviado ✂",`${n0(l.env)} peças com ${cos(l.cid).nome.split(" ")[0]} · peça para ela assinar`)};
 }
 function fRetirar(lid){const abs=S.lotes.filter(lAberto);if(!abs.length){toast("Ninguém está com corte aberto");return}
  open(head("Retirar peças","Conte o que voltou pronto. O resto continua com ela.")+`<form id="fR">
@@ -619,7 +662,8 @@ function rEstoque(){
  const e=estq();let s=0,p=0,f=0,pecas=0;Object.entries(e).forEach(([k,q])=>{if(k[0]==="S")s+=q;else if(k[0]==="P")p+=q;else f+=q;pecas+=keyPecas(k,q)});
  $("#eS").textContent=n0(s);$("#eP").textContent=n0(p);$("#eF").textContent=n0(f);$("#eTot").textContent=`Ao todo, ${n0(pecas)} ${S.cfg.un}s guardados · ${n0(S.lotes.filter(lAberto).reduce((a,l)=>a+lNaRua(l),0))} ainda com as costureiras.`;
  $("#eFil").innerHTML=[["F","Fardos"],["P","Pacotes"],["S","Soltos"],["I","Insumos"],["M","Movimentos"]].map(([v,l])=>`<button class="chip${eF===v?" on":""}" data-a="eF" data-v="${v}">${l}</button>`).join("");
- if(eF==="I"){$("#eList").innerHTML=`<div class="list">${S.ins.map(i=>`<button class="row s-${i.min>0&&i.est<=i.min?"late":"ok"}" data-a="fCompra" data-v="${i.id}"><span class="t">${esc(i.nome)}</span><span class="v">${n0(i.est)} ${esc(i.un)}<small>mín. ${n0(i.min)}</small></span><span class="s">${i.preco?"Último preço "+brl(i.preco):"Toque para registrar uma compra"}</span></button>`).join("")}</div><div class="wrap"><button class="btn" data-a="fIns">+ Novo insumo</button></div>`;return}
+ if(eF==="I"){const pf=S.modelos.map(m=>[m,podeFazer(m.id)]).filter(([,p])=>p);const tira=i=>{const f=S.modelos.flatMap(m=>m.ficha||[]).find(f=>f.ins===i.id&&f.cm>0);return f?` = ${n0(Math.floor((Math.max(0,+i.est||0)*100+1e-6)/f.cm))} tiras de ${fq(f.cm)} cm`:""};
+ $("#eList").innerHTML=`${pf.length?`<div class="calc">Com o que tem, dá para cortar: ${pf.map(([m,p])=>`<b>${n0(p.n)}</b> ${esc(m.curto||m.nome)}${p.n<100?` <small>(${esc(p.lim.toLowerCase())} limita)</small>`:""}`).join(" · ")}</div>`:""}<div class="list">${S.ins.map(i=>`<button class="row s-${i.min>0&&i.est<=i.min?"late":"ok"}" data-a="fCompra" data-v="${i.id}"><span class="t">${esc(i.nome)}</span><span class="v">${fq(i.est)} ${esc(i.un)}<small>mín. ${fq(i.min)}</small></span><span class="s">${tira(i)?tira(i).slice(3)+" · ":""}${i.preco?"Último preço "+brl(i.preco):"Toque para registrar uma compra"}</span></button>`).join("")}</div><div class="wrap"><button class="btn pri" data-a="fFicha">Ficha técnica</button><button class="btn" data-a="fMedias">Médias e previsão</button><button class="btn" data-a="fIns">+ Novo insumo</button></div>`;return}
  if(eF==="M"){$("#eList").innerHTML=`<div class="list">${S.mov.slice().reverse().slice(0,60).map(m=>`<div class="row s-${m.q>0?"ok":"late"}"><span class="t">${esc(keyName(m.k))}</span><span class="v ${m.q>0?"in":"out"}">${m.q>0?"+":""}${n0(m.q)}</span><span class="s">${fmtD(m.data)} · ${esc(m.op)}${m.ref?" · "+esc(m.ref):""}</span></div>`).join("")}</div>`;return}
  const ks=Object.entries(e).filter(([k,q])=>k[0]===eF&&q!==0).sort((a,b)=>a[0]<b[0]?-1:1);
  const byMod={};ks.forEach(([k,q])=>{const p=k.split("|"),m=p[0]==="S"?p[1]:((p[0]==="F"?fardo(p[1]):tipo(p[1]))||{}).mod;(byMod[m]=byMod[m]||[]).push([k,q])});
@@ -950,11 +994,11 @@ function fLote(id){const l=S.lotes.find(x=>x.id===id);open(head("Corrigir corte 
 const TABS=["inicio","costura","estoque","vendas","mais"];
 function goTab(v){tab=v;$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$("#tabs").style.setProperty("--ti",TABS.indexOf(v));$("main").scrollTop=0;try{location.hash=v==="inicio"?"":v}catch(e){}}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v;
- const map={tab:()=>{close();goTab(v)},close,cos:()=>cosSheet(v),lote:()=>loteSheet(v),fEnviar:()=>fEnviar(v),fRetirar:()=>fRetirar(v),fPagarC:()=>fPagarC(v),recPC:()=>recPC(v),fEmbalar,fFardo,fContar:()=>fContar(v),fPedido:()=>fPedido(v),fReceber:()=>fReceber(v),cli:()=>cliSheet(v),fCli:()=>fCli(v),impCont:()=>impCont(),lang:()=>{const[k,id,l]=v.split("|"),cid=k==="ped"?(S.ped.find(x=>x.id===id)||{}).cli:k==="rec"?(S.rec.find(x=>x.id===id)||{}).cli:id,c=S.cli.find(x=>x.id===cid);if(!c)return;c.lang=l;save();if(k==="ped")pedSheet(id);else if(k==="rec")recR(id);else cliSheet(id)},impAdd:()=>impAdd(),ped:()=>pedSheet(v),recR:()=>recR(v),m:()=>mais(v),fCos:()=>fCos(v),fTipo:()=>fTipo(v),rShare,caixa,fRep,fLanc:()=>fLanc(v),lanc:()=>lancSheet(v),cxM:()=>{const[y,m]=cxM.split("-").map(Number),d=new Date(y,m-1+(+v),1);cxM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;caixa()},delLanc:()=>{snap();S.lanc=S.lanc.filter(x=>x.id!==v);save();render();caixa();toast("Apagado")},fFdTipo:()=>fFdTipo(v),fCompra:()=>fCompra(v),fIns,fLote:()=>fLote(v),
+ const map={tab:()=>{close();goTab(v)},close,cos:()=>cosSheet(v),lote:()=>loteSheet(v),fEnviar:()=>fEnviar(v),fRetirar:()=>fRetirar(v),fPagarC:()=>fPagarC(v),recPC:()=>recPC(v),fEmbalar,fFardo,fContar:()=>fContar(v),fPedido:()=>fPedido(v),fReceber:()=>fReceber(v),cli:()=>cliSheet(v),fCli:()=>fCli(v),impCont:()=>impCont(),lang:()=>{const[k,id,l]=v.split("|"),cid=k==="ped"?(S.ped.find(x=>x.id===id)||{}).cli:k==="rec"?(S.rec.find(x=>x.id===id)||{}).cli:id,c=S.cli.find(x=>x.id===cid);if(!c)return;c.lang=l;save();if(k==="ped")pedSheet(id);else if(k==="rec")recR(id);else cliSheet(id)},impAdd:()=>impAdd(),ped:()=>pedSheet(v),recR:()=>recR(v),m:()=>mais(v),fCos:()=>fCos(v),fTipo:()=>fTipo(v),rShare,caixa,fRep,fLanc:()=>fLanc(v),lanc:()=>lancSheet(v),cxM:()=>{const[y,m]=cxM.split("-").map(Number),d=new Date(y,m-1+(+v),1);cxM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;caixa()},delLanc:()=>{snap();S.lanc=S.lanc.filter(x=>x.id!==v);save();render();caixa();toast("Apagado")},fFdTipo:()=>fFdTipo(v),fCompra:()=>fCompra(v),fFicha,fMedias,fIns,fLote:()=>fLote(v),
   cF:()=>{cF=v;rCostura()},eF:()=>{eF=v;rEstoque()},vF:()=>{vF=v;rVendas()},
   undoClose:()=>{close();undo()},assinar:()=>{const[k,id]=v.split("|");assinar(k,id)},sgOk:()=>{const[k,id]=v.split("|");assOk(k,id)},fPagPed:()=>fPagPed(v),fecharDia,fechouDia,cpImg:()=>cpImg(),waImg:()=>{if(cpImg(false))toast("Imagem copiada: no WhatsApp, cole junto da mensagem.")},icsCob:()=>baixaIcs(v),assDel:()=>{const[k,id]=v.split("|"),A=ASS[k](id,assLang(k,id));snap();delete A.rec.ass;save();render();A.volta();toast("Assinatura apagada. Toque em ✍ Assinar aqui para fazer de novo.",1)},sgLimpa:()=>{const cv=$("#sgC");cv.getContext("2d").clearRect(0,0,cv.width,cv.height);cv.n=0;$("#sgPh").hidden=false},
   fechar:()=>{snap();const l=S.lotes.find(x=>x.id===v);l.obs=(l.obs?l.obs+" · ":"")+`Encerrado com ${n0(lNaRua(l))} faltando`;l.fech=true;commit("Corte encerrado")},
-  delLote:()=>{snap();S.lotes=S.lotes.filter(x=>x.id!==v);commit("Corte apagado")},delPC:()=>{snap();S.pagC=S.pagC.filter(x=>x.id!==v);commit("Pagamento apagado")},delRec:()=>{snap();S.rec=S.rec.filter(x=>x.id!==v);commit("Recebimento apagado")},
+  delLote:()=>{snap();insVolta(v);S.lotes=S.lotes.filter(x=>x.id!==v);commit("Corte apagado")},delPC:()=>{snap();S.pagC=S.pagC.filter(x=>x.id!==v);commit("Pagamento apagado")},delRec:()=>{snap();S.rec=S.rec.filter(x=>x.id!==v);commit("Recebimento apagado")},
   delPed:()=>{snap();const p=S.ped.find(x=>x.id===v);p.status="Cancelado";S.mov.filter(m=>m.ref===v).forEach(m=>S.mov.push({...m,q:-m.q,op:"Cancelamento",data:today()}));commit("Pedido cancelado e estoque devolvido")},
   addIt:()=>{const f=$("#fPe"),t=S.tipos.find(t=>t.ativo);$("#its").insertAdjacentHTML("beforeend",f.line("P:"+t.cod,20,mod(t.mod).preco));f.dispatchEvent(new Event("input"))},rmIt:()=>{if($$("#its .it").length>1){b.closest(".it").remove();$("#fPe").dispatchEvent(new Event("input"))}},
   nuvemSair:()=>nuvemSair(),addMod:()=>{snap();S.modelos.push({id:nid(S.modelos,"m",1),nome:"Novo modelo",curto:"N"+(S.modelos.length+1),costura:0,preco:0});save();mais("modelos")},
