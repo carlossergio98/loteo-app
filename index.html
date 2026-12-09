@@ -68,6 +68,16 @@ h3{font-size:17px;margin:22px 0 8px}
 @keyframes pulsa{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 70%,transparent)}70%,100%{box-shadow:0 0 0 12px transparent}}
 .next{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:16px;border-radius:20px;margin:10px 0 4px;background:var(--navy);color:#fff;border-left:8px solid var(--acc);animation:pulsa 2.6s ease-out infinite}
 .next small{display:block;font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--sun)}.next b{display:block;font-size:18px;line-height:1.25}.next span{display:block;font-size:14px;opacity:.85}
+.sau{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:14px 16px;border-radius:20px;margin:8px 0 10px;background:var(--plane);border:1px solid var(--line);border-left:10px solid var(--c)}
+.sau .luz{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font:800 19px var(--num);box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 22%,transparent)}
+.sau b{display:block;font-size:17.5px;line-height:1.25}.sau span{display:block;font-size:14px;color:var(--mute);line-height:1.35}
+.sau details{grid-column:1/-1;font-size:14px}.sau summary{cursor:pointer;font-weight:700;color:var(--ink);min-height:32px;display:flex;align-items:center}
+.fat{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:2px 10px;margin:8px 0}.fat i{grid-column:1/-1;display:block;height:8px;border-radius:6px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}.fat i::after{content:"";display:block;height:100%;width:var(--w);background:var(--c)}.fat em{font-style:normal;text-align:right;font-weight:800;font-family:var(--num)}.fat small{grid-column:1/-1;color:var(--mute)}
+.cardx{padding:14px 16px;border-radius:18px;margin:10px 0;background:var(--plane);border:1px solid var(--line)}.cardx b{display:block;font-size:16.5px;line-height:1.3}.cardx>span{display:block;font-size:14px;color:var(--mute)}
+.pbar{height:10px;border-radius:8px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden;margin:8px 0}.pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--sun))}
+.ganho{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:6px;font-size:14.5px}.ganho small{display:block;color:var(--in);font-weight:700}
+.dlist{margin:6px 0 0;padding:0;list-style:none;font-size:14px}.dlist li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.dia{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}.dia.ok{opacity:.9}
 .next.done{background:var(--plane);color:var(--ink);border:1px solid var(--line);border-left:8px solid var(--in);animation:none}.next.done small{color:var(--in)}
 /* botões: a mesma "tecla" em todo lugar */
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px;border:0;border-radius:12px;background:var(--plane);color:var(--ink);font-weight:700;font-size:15.5px;text-decoration:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 30%,transparent),0 3px 0 color-mix(in srgb,var(--ink) 24%,transparent);margin-bottom:3px;transition:transform .07s,box-shadow .07s;-webkit-tap-highlight-color:transparent}
@@ -115,6 +125,7 @@ button.row:active{transform:scale(.985)}
 <main><div class="wrapM">
   <section class="view on" id="v-inicio">
     <div class="hello" id="hello"></div>
+    <div id="saude"></div>
     <div class="hero">
       <div class="htop"><div class="ring" id="hRing"><div><b id="hPct">0%</b><span>da meta</span></div></div>
         <div class="hfig"><small>Produzido no mês</small><div class="big" id="hProd">0</div><div class="of" id="hOf"></div></div></div>
@@ -125,6 +136,8 @@ button.row:active{transform:scale(.985)}
       </div>
     </div>
     <div id="next"></div>
+    <div id="dia"></div>
+    <div id="dados"></div>
     <h3>Precisa de atenção</h3>
     <div id="alerts"></div>
     <h3>Fardos por mês</h3>
@@ -392,6 +405,53 @@ function render(){
  rInicio();rCostura();rEstoque();rVendas();rMais();
 }
 
+/* ================= saúde do negócio, dados que o app conhece, fechar o dia ================= */
+const diasMes=(y,m)=>new Date(y,m,0).getDate();
+const vendasEntre=(a,b)=>S.ped.filter(p=>p.status!=="Cancelado"&&p.data>=a&&p.data<=b).reduce((s,p)=>s+pedTotal(p),0);
+function saude(){const t=today(),[y,m,d]=t.split("-").map(Number),F=[];
+ if(!S.ped.some(p=>p.status!=="Cancelado")&&!S.lotes.length)return{nota:null,cor:"sem",tit:"Saúde do negócio",fatores:[],frase:"Anote suas primeiras vendas e recebimentos: aqui vai aparecer, num olhar, se o negócio está bem."};
+ // 1. dinheiro a receber em dia
+ const abertos=S.cli.map(c=>({c,s:Math.max(0,saldoCli(c.id)),v:vencidoCli(c.id)})),open=abertos.reduce((a,x)=>a+x.s,0),venc=abertos.reduce((a,x)=>a+x.v,0),nv=abertos.filter(x=>x.v>0.01).length;
+ F.push({k:"receber",nome:"Dinheiro a receber em dia",peso:40,nota:open>0.01?Math.max(0,100*(1-venc/open)):100,
+  txt:venc>0.01?`${brl(venc)} atrasado com ${nv} cliente${nv>1?"s":""}`:open>0.01?`Ninguém atrasado · ${brl(open)} para receber`:"Ninguém devendo",
+  dica:venc>0.01?`Cobre os ${brl(venc)} atrasados e o sinal sobe`:"Continue cobrando no dia combinado"});
+ // 2. vendas contra o mesmo período do mês passado
+ const pm=m===1?12:m-1,py=m===1?y-1:y,z=n=>String(n).padStart(2,"0"),cur=vendasEntre(`${y}-${z(m)}-01`,t),prev=vendasEntre(`${py}-${z(pm)}-01`,`${py}-${z(pm)}-${z(Math.min(d,diasMes(py,pm)))}`);
+ if(cur>0||prev>0){const pc=prev>0?Math.round((cur/prev-1)*100):0;F.push({k:"vendas",nome:"Vendas do mês",peso:30,nota:prev>0?Math.min(100,cur/prev*100):100,
+  txt:prev>0?`Vendeu ${brl(cur)} · ${pc>=0?"+":""}${pc}% que no mesmo período do mês passado`:`Vendeu ${brl(cur)} este mês`,
+  dica:prev>0&&cur<prev?`Venda ${brl(prev-cur)} a mais para empatar com o mês passado: ofereça para quem não compra há tempo`:"Bom ritmo de vendas"})}
+ // 3. produção no ritmo da meta (só para quem tem costura)
+ if(S.cfg.meta>0&&S.cost.some(c=>c.ativa)){const prod=S.lotes.filter(l=>(l.ret||"").startsWith(t.slice(0,7))).reduce((s,l)=>s+l.dev,0),esp=Math.max(1,Math.round(S.cfg.meta*d/diasMes(y,m)));
+  F.push({k:"producao",nome:"Produção no ritmo da meta",peso:30,nota:Math.min(100,prod/esp*100),txt:`Produziu ${n0(prod)} de ${n0(esp)} ${S.cfg.un}s esperados até hoje`,dica:prod<esp?`Faltam ${n0(esp-prod)} ${S.cfg.un}s para o ritmo da meta: mande corte para quem está parada`:"Produção no ritmo"})}
+ const pw=F.reduce((a,f)=>a+f.peso,0),nota=Math.round(F.reduce((a,f)=>a+f.nota*f.peso,0)/pw),cor=nota>=75?"ok":nota>=50?"amb":"out",pior=[...F].sort((a,b)=>a.nota-b.nota)[0];
+ const tit=cor==="ok"?"Seu negócio está bem":cor==="amb"?"Seu negócio está no amarelo":"Seu negócio precisa de atenção";
+ return{nota,cor,tit,fatores:F,frase:pior.nota<75?"Para subir: "+pior.dica+".":"Continue assim: "+F.map(f=>f.txt).join(" · ")+"."}}
+function dadosApp(){const t=today(),s7=addD(t,-6),s30=addD(t,-29),semTel=S.cli.find(c=>!digits(c.tel||"")),I=[];
+ const ps30=S.ped.filter(p=>p.status!=="Cancelado"&&p.data>=s30),aberto=S.cli.some(c=>saldoCli(c.id)>0.01),semAss=[...ps30].reverse().find(p=>!p.ass);
+ I.push({k:"pix",ok:!!(S.cfg.pix||"").trim(),t:"Pix da fábrica",ganho:"As cobranças já saem com o seu Pix: o cliente paga sem perguntar",btn:`<button class="btn sm" data-a="m" data-v="empresa">Colocar</button>`});
+ I.push({k:"whats",ok:S.cli.length>0&&!semTel,t:"WhatsApp de todos os clientes",ganho:S.cli.length?`Cobre e mande recibo com 1 toque${semTel?` (falta ${S.cli.filter(c=>!digits(c.tel||"")).length})`:""}`:"Cadastre seus clientes e cobre com 1 toque",btn:`<button class="btn sm" data-a="fCli"${semTel?` data-v="${semTel.id}"`:""}>${semTel?"Completar":"Cadastrar"}</button>`});
+ I.push({k:"vendas",ok:S.ped.some(p=>p.status!=="Cancelado"&&p.data>=s7&&p.data<=t),t:"Vendas da semana anotadas",ganho:"Saiba quanto vendeu, quem compra mais e quem sumiu",btn:`<button class="btn sm" data-a="fPedido">Anotar venda</button>`});
+ I.push({k:"receb",ok:S.rec.some(r=>r.data>=s7&&r.data<=t)||!aberto,t:"Recebimentos da semana anotados",ganho:"Saiba exatamente quem já pagou e pare de cobrar quem está em dia",btn:`<button class="btn sm" data-a="fReceber">Anotar</button>`});
+ I.push({k:"assina",ok:ps30.some(p=>p.ass),t:"Entregas assinadas",ganho:"Prova da entrega: ninguém diz que não recebeu",btn:semAss?`<button class="btn sm" data-a="ped" data-v="${semAss.id}">Assinar</button>`:`<button class="btn sm" data-a="fPedido">Anotar venda</button>`});
+ if(S.cost.some(c=>c.ativa))I.push({k:"costura",ok:S.lotes.some(l=>(l.data>=addD(t,-13)&&l.data<=t)||(l.ret&&l.ret>=addD(t,-13))),t:"Costura das últimas 2 semanas",ganho:"Saiba quanto está na rua e quanto deve a cada costureira",btn:`<button class="btn sm" data-a="fEnviar">Anotar corte</button>`});
+ return{itens:I,pct:Math.round(I.filter(i=>i.ok).length/I.length*100)}}
+/* sequência de dias fechados; domingo não conta nem quebra; hoje aberto ainda não quebra */
+function seqDias(){const D=S.dias||{};let d=today(),n=0;if(!D[d])d=addD(d,-1);for(let i=0;i<400;i++){if(new Date(d+"T12:00").getDay()===0){d=addD(d,-1);continue}if(!D[d])break;n++;d=addD(d,-1)}return n}
+function fecharDia(){const t=today(),am=addD(t,1),vend=vendasEntre(t,t),rec=S.rec.filter(r=>r.data===t).reduce((s,r)=>s+r.valor,0),pc=(S.pagC||[]).filter(p=>p.data===t).reduce((s,p)=>s+p.valor,0);
+ const cob=S.cli.map(c=>({c,v:parcCli(c.id).filter(q=>q.resta>0&&!q.acomb&&(q.combinado||q.venc)<=am).reduce((s,q)=>s+q.resta,0)})).filter(x=>x.v>0.01).sort((a,b)=>b.v-a.v);
+ open(head("Fechar o dia",new Date(t+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}))+`<div class="kpis" style="margin:8px 0"><div class="kpi ${vend?"k-in":""}"><b>${brl(vend)}</b><span>vendeu hoje</span></div><div class="kpi ${rec?"k-in":""}"><b>${brl(rec)}</b><span>recebeu hoje</span></div><div class="kpi ${pc?"k-out":""}"><b>${brl(pc)}</b><span>pagou costura</span></div></div>
+ <p class="hint">Faltou anotar alguma coisa de hoje? <button class="btn sm" data-a="fPedido">+ Venda</button> <button class="btn sm" data-a="fReceber">+ Recebi</button></p>
+ <div class="grp">Amanhã, cobrar</div><div class="list">${cob.map(x=>`<div class="row s-open"><span class="t">${esc(x.c.nome)}</span><span class="v pend">${brl(x.v)}</span>${x.c.tel?`<a class="btn wa sm" href="${wa(x.c.tel,msgCobra(x.c,cliLang(x.c.id)))}" target="_blank" rel="noopener">Cobrar</a>`:""}</div>`).join("")||`<p class="empty">Ninguém para cobrar amanhã. 👏</p>`}</div>
+ <button class="btn pri full" data-a="fechouDia" style="margin-top:14px">Fechei o dia ✅</button>`)}
+function fechouDia(){const t=today(),ym=t.slice(0,7);S.dias=S.dias||{};S.dias[t]=1;save();close();render();const n=seqDias(),vend=vendasEntre(t,t);
+ const dias={};S.ped.filter(p=>p.status!=="Cancelado"&&p.data.startsWith(ym)&&p.data<t).forEach(p=>dias[p.data]=(dias[p.data]||0)+pedTotal(p));const rec=Math.max(0,...Object.values(dias));
+ yay(vend>0&&vend>rec&&Object.keys(dias).length?"Melhor dia de vendas do mês! 🏆":"Dia fechado ✅",`🔥 ${n} dia${n>1?"s":""} seguido${n>1?"s":""}`)}
+function rSaude(){const sa=saude();const C={ok:"var(--in)",amb:"var(--amb)",out:"var(--out)",sem:"var(--mute)"}[sa.cor];
+ $("#saude").innerHTML=`<div class="sau" style="--c:${C}"><div class="luz" aria-label="${sa.nota===null?"sem nota ainda":`nota ${sa.nota} de 100`}">${sa.nota===null?"?":sa.nota}</div><div><b>${esc(sa.tit)}</b><span>${esc(sa.frase)}</span></div>${sa.fatores.length?`<details><summary>Por que essa nota?</summary>${sa.fatores.map(f=>`<div class="fat" style="--w:${Math.round(f.nota)}%;--c:${f.nota>=75?"var(--in)":f.nota>=50?"var(--amb)":"var(--out)"}"><span>${esc(f.nome)}</span><em>${Math.round(f.nota)}</em><i></i><small>${esc(f.txt)}</small></div>`).join("")}<p class="hint" style="margin:4px 0 0">Quanto mais você anota, mais certa fica a nota.</p></details>`:""}</div>`;
+ const d=dadosApp(),nx=d.itens.find(i=>!i.ok);
+ $("#dados").innerHTML=`<div class="cardx"><b>O app conhece ${d.pct}% do seu negócio</b><div class="pbar"><i style="width:${d.pct}%"></i></div>${nx?`<div class="ganho"><div>${esc(nx.t)}<small>Ganhe: ${esc(nx.ganho)}</small></div>${nx.btn}</div>`:`<span>Tudo anotado 💪 Continue assim que os números ficam cada vez mais certos.</span>`}<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Ver tudo (${d.itens.filter(i=>i.ok).length} de ${d.itens.length})</summary><ul class="dlist">${d.itens.map(i=>`<li><span>${i.ok?"✅":"⬜"}</span><span>${esc(i.t)}${i.ok?"":`<small class="hint" style="display:block">${esc(i.ganho)}</small>`}</span>${i.ok?"":i.btn}</li>`).join("")}</ul></details></div>`;
+ const n=seqDias(),fe=(S.dias||{})[today()];
+ $("#dia").innerHTML=NUVEM?"":fe?`<div class="cardx dia ok"><div><b>✅ Dia fechado</b><span>🔥 ${n} dia${n>1?"s":""} seguido${n>1?"s":""} cuidando do negócio</span></div></div>`:`<div class="cardx dia"><div><b>Fechar o dia</b><span>${n?`🔥 ${n} dia${n>1?"s":""} seguido${n>1?"s":""} · feche hoje para não perder`:"30 segundos: confira o dia e veja quem cobrar amanhã"}</span></div><button class="btn pri sm" data-a="fecharDia">Fechar</button></div>`}
 /* ================= início ================= */
 function rInicio(){
  const h=new Date().getHours(),t=today(),ym=t.slice(0,7);
@@ -404,6 +464,7 @@ function rInicio(){
  const pagar=S.cost.reduce((s,c)=>s+Math.max(0,saldoC(c.id)),0);
  const receber=S.cli.reduce((s,c)=>s+Math.max(0,saldoCli(c.id)),0);
  $("#kRua").textContent=n0(rua);$("#kPagar").textContent=brl0(pagar);$("#kReceber").textContent=brl0(receber);
+ rSaude();
  const al=alertas();
  const nx=al[0];
  $("#next").innerHTML=nx?`<div class="next"><div><small>Próximo passo</small><b>${esc(nx.t)}</b><span>${esc(nx.s)}</span></div>${nx.btn}</div>`:`<div class="next done"><div><small>Tudo em dia</small><b>Nenhuma pendência urgente</b><span>Que tal mandar mais um corte?</span></div></div>`;
@@ -420,7 +481,7 @@ function alertas(){
  S.cost.filter(c=>c.ativa).forEach(c=>{const s=saldoC(c.id);if(s>0.5){const ur=ultRet(c.id);const d=ur?days(ur,t):0;a.push({p:d>S.cfg.prazoPag?2:4,k:d>S.cfg.prazoPag?"late":"warn",t:`Pagar ${c.nome}: ${brl(s)}`,s:ur?`Última retirada ${fmtD(ur)}${d>S.cfg.prazoPag?` · passou de ${S.cfg.prazoPag} dias`:""}`:"",btn:`<button class="btn sm" data-a="fPagarC" data-v="${c.id}">Pagar</button>`})}});
  S.lotes.filter(lAberto).forEach(l=>{const d=days(l.data,t);if(d>S.cfg.prazoCorte)a.push({p:3,k:"warn",t:`${cos(l.cid).nome} está com ${n0(lNaRua(l))} ${mod(l.mod).curto} há ${d} dias`,s:`Corte ${l.id} enviado em ${fmtD(l.data)}`,btn:`<button class="btn sm" data-a="fRetirar" data-v="${l.id}">Retirar</button>`})});
  S.cost.filter(c=>c.ativa).forEach(c=>{if(!S.lotes.some(l=>l.cid===c.id&&lAberto(l))){const ur=ultRet(c.id);a.push({p:5,k:"new",t:`${c.nome} está sem corte`,s:ur?`Última retirada em ${fmtD(ur)}. Costureira parada pega serviço de outro.`:"Mande o primeiro corte",btn:`<button class="btn sm" data-a="fEnviar" data-v="${c.id}">Enviar</button>`})}});
- const e=estq();Object.entries(e).forEach(([k,q])=>{if(q<0)a.push({p:6,k:"warn",t:`Estoque negativo: ${keyName(k)} (${n0(q)})`,s:"Saiu mais do que foi registrado. Faça uma contagem.",btn:`<button class="btn sm" data-a="fContar" data-v="${esc(k)}">Contar</button>`})});
+ const e=estq();if(S.cfg.estqVenda!==false)Object.entries(e).forEach(([k,q])=>{if(q<0)a.push({p:6,k:"warn",t:`Estoque negativo: ${keyName(k)} (${n0(q)})`,s:"Saiu mais do que foi registrado. Faça uma contagem.",btn:`<button class="btn sm" data-a="fContar" data-v="${esc(k)}">Contar</button>`})});
  S.ins.forEach(i=>{if(i.min>0&&i.est<=i.min)a.push({p:4,k:"warn",t:`Comprar ${i.nome}`,s:`Tem ${n0(i.est)} ${i.un}, mínimo ${n0(i.min)}`,btn:`<button class="btn sm" data-a="fCompra" data-v="${i.id}">Comprar</button>`})});
  return a.sort((x,y)=>x.p-y.p);
 }
@@ -835,7 +896,7 @@ function goTab(v){tab=v;$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v;
  const map={tab:()=>{close();goTab(v)},close,cos:()=>cosSheet(v),lote:()=>loteSheet(v),fEnviar:()=>fEnviar(v),fRetirar:()=>fRetirar(v),fPagarC:()=>fPagarC(v),recPC:()=>recPC(v),fEmbalar,fFardo,fContar:()=>fContar(v),fPedido:()=>fPedido(v),fReceber:()=>fReceber(v),cli:()=>cliSheet(v),fCli:()=>fCli(v),impCont:()=>impCont(),lang:()=>{const[k,id,l]=v.split("|"),cid=k==="ped"?(S.ped.find(x=>x.id===id)||{}).cli:k==="rec"?(S.rec.find(x=>x.id===id)||{}).cli:id,c=S.cli.find(x=>x.id===cid);if(!c)return;c.lang=l;save();if(k==="ped")pedSheet(id);else if(k==="rec")recR(id);else cliSheet(id)},impAdd:()=>impAdd(),ped:()=>pedSheet(v),recR:()=>recR(v),m:()=>mais(v),fCos:()=>fCos(v),fTipo:()=>fTipo(v),rShare,caixa,fRep,fLanc:()=>fLanc(v),lanc:()=>lancSheet(v),cxM:()=>{const[y,m]=cxM.split("-").map(Number),d=new Date(y,m-1+(+v),1);cxM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;caixa()},delLanc:()=>{snap();S.lanc=S.lanc.filter(x=>x.id!==v);save();render();caixa();toast("Apagado")},fFdTipo:()=>fFdTipo(v),fCompra:()=>fCompra(v),fIns,fLote:()=>fLote(v),
   cF:()=>{cF=v;rCostura()},eF:()=>{eF=v;rEstoque()},vF:()=>{vF=v;rVendas()},
-  undoClose:()=>{close();undo()},assinar:()=>{const[k,id]=v.split("|");assinar(k,id)},sgOk:()=>{const[k,id]=v.split("|");assOk(k,id)},fPagPed:()=>fPagPed(v),cpImg:()=>cpImg(),waImg:()=>{if(cpImg(false))toast("Imagem copiada: no WhatsApp, cole junto da mensagem.")},icsCob:()=>baixaIcs(v),assDel:()=>{const[k,id]=v.split("|"),A=ASS[k](id,assLang(k,id));snap();delete A.rec.ass;save();render();A.volta();toast("Assinatura apagada. Toque em ✍ Assinar aqui para fazer de novo.",1)},sgLimpa:()=>{const cv=$("#sgC");cv.getContext("2d").clearRect(0,0,cv.width,cv.height);cv.n=0;$("#sgPh").hidden=false},
+  undoClose:()=>{close();undo()},assinar:()=>{const[k,id]=v.split("|");assinar(k,id)},sgOk:()=>{const[k,id]=v.split("|");assOk(k,id)},fPagPed:()=>fPagPed(v),fecharDia,fechouDia,cpImg:()=>cpImg(),waImg:()=>{if(cpImg(false))toast("Imagem copiada: no WhatsApp, cole junto da mensagem.")},icsCob:()=>baixaIcs(v),assDel:()=>{const[k,id]=v.split("|"),A=ASS[k](id,assLang(k,id));snap();delete A.rec.ass;save();render();A.volta();toast("Assinatura apagada. Toque em ✍ Assinar aqui para fazer de novo.",1)},sgLimpa:()=>{const cv=$("#sgC");cv.getContext("2d").clearRect(0,0,cv.width,cv.height);cv.n=0;$("#sgPh").hidden=false},
   fechar:()=>{snap();const l=S.lotes.find(x=>x.id===v);l.obs=(l.obs?l.obs+" · ":"")+`Encerrado com ${n0(lNaRua(l))} faltando`;l.fech=true;commit("Corte encerrado")},
   delLote:()=>{snap();S.lotes=S.lotes.filter(x=>x.id!==v);commit("Corte apagado")},delPC:()=>{snap();S.pagC=S.pagC.filter(x=>x.id!==v);commit("Pagamento apagado")},delRec:()=>{snap();S.rec=S.rec.filter(x=>x.id!==v);commit("Recebimento apagado")},
   delPed:()=>{snap();const p=S.ped.find(x=>x.id===v);p.status="Cancelado";S.mov.filter(m=>m.ref===v).forEach(m=>S.mov.push({...m,q:-m.q,op:"Cancelamento",data:today()}));commit("Pedido cancelado e estoque devolvido")},
