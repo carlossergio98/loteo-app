@@ -237,7 +237,18 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:8px
 
 <script>
 {
+// =====================================================================================
+// MadruGO Gestão — app de uma página só (HTML + CSS + JavaScript, sem servidor).
+// Como funciona, em 4 peças:
+//   1. ESTADO: tudo fica no objeto S (clientes, pedidos, cortes, estoque…), salvo no próprio aparelho (localStorage).
+//   2. CONTAS: funções pequenas e puras calculam saldos, parcelas e estoque a partir de S (nada é guardado duas vezes).
+//   3. TELAS: rInicio/rCostura/rEstoque/rVendas/rMais desenham cada aba; open() abre as janelas de baixo (formulários).
+//   4. CLIQUES: um único ouvinte no fim do arquivo lê data-a="ação" de cada botão e chama a função certa.
+// Toda mudança segue o mesmo caminho: snap() (para desfazer) → muda S → commit() (salva, redesenha e avisa).
+// =====================================================================================
 /* ================= dados de exemplo (planilha "Fábrica de Estojos", 2026) ================= */
+// Dados de partida do app: a planilha real da fábrica (costureiras, cortes, clientes, pedidos, estoque).
+// Usado quando o aparelho ainda não tem nada salvo. Na versão pública, scripts/build-publico.py esvazia tudo isto.
 const SEED=()=>{
  const cost=[];
  const L=[];
@@ -261,17 +272,28 @@ const SEED=()=>{
 };
 
 /* ================= utilidades ================= */
+// Atalhos para achar elementos na tela: $("#id") devolve um, $$(".classe") devolve uma lista.
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+// Protege texto antes de pôr no HTML (troca < > & " ' por códigos). Evita que um nome de cliente quebre a tela ou injete código.
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Formata número como dinheiro em real: 1234.5 → "R$ 1.234,50".
 const brl=v=>(+v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+// Dinheiro curto para cartões e gráficos: acima de mil vira "R$ 12,5 mil"; abaixo, sem centavos.
 const brl0=v=>{v=+v||0;return Math.abs(v)>=1000?"R$ "+(v/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil":"R$ "+Math.round(v).toLocaleString("pt-BR")};
+// Número inteiro no padrão brasileiro (1.234).
 const n0=v=>Math.round(+v||0).toLocaleString("pt-BR");
+// Número com até 1 casa decimal no padrão brasileiro (12,5).
 const n1=v=>(+v||0).toLocaleString("pt-BR",{maximumFractionDigits:1});
+// Data de hoje no formato AAAA-MM-DD (o mesmo formato usado em todos os dados), no fuso do aparelho.
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+// Data AAAA-MM-DD → DD/MM/AAAA para mostrar na tela.
 const fmtD=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return`${d}/${m}/${y}`};
+// Data AAAA-MM-DD → DD/MM (curta).
 const fmtDc=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return`${d}/${m}`};
 /* ================= idiomas do que vai para o cliente (o app fica em PT) ================= */
+// Línguas em que o app fala COM O CLIENTE (recibo, cobrança). A tela do app em si fica em português.
 const LANGS=[["pt","PT"],["es","ES"],["zh","中文"]];
+// Dicionário das frases que vão para o cliente, por língua. Chaves com prefixo: m: mensagens, r: recibo, f: formas de pagamento, n: nomes de produto.
 const I18N={pt:{
  "a:ped":"Recebi de {emp} a mercadoria do pedido {id} ({pecas} peças, total {total}){parc}.","a:pedParc":" e vou pagar em {n}x: {lista}","a:rec":"Paguei {valor} ({forma}) a {emp} em {data}. Saldo que fica: {saldo}.",
  "m:ped":"*Pedido {id} · {emp}*\nCliente: {nome}\nEntregue em {data}\n\n*Itens*\n{itens}\n\n*Total: {total}*\n\n*Pagamento*\n{pag}\n\nSaldo em aberto: {saldo}","m:it":"• {n} — {v}","m:pAgora":"Pago na entrega ✅","m:pEntrada":"Entrada paga na entrega: {v}","m:pParc":"{n}ª parcela · {d} · {v}","m:pAte":"A pagar até {d} · {v}","m:pComb":"A pagar depois · data a combinar · {v}","m:recebeu":"\nRecebido por: {r}","ped:pAgora":", paga na entrega","ped:pParte":", com entrada de {v} e o restante em {n}x","ped:pAte":", para pagar até {d}","ped:pComb":", com pagamento a combinar","it:entrada":"Entrada paga na entrega","it:ate":"A pagar até {d}","it:comb":"A pagar · data a combinar","it:pago":"Pago na entrega","r:recebeu":"Recebido por","a:pAte":" e vou pagar até {d}","a:pComb":" e o pagamento fica a combinar","a:pAgora":" e paguei na entrega",
@@ -303,31 +325,51 @@ const I18N={pt:{
   "rec:tit":"付款收据","rec:stamp":"已付款","rec:frase":"已收到{nome}支付的上述货款。","g:pago":"付款日期","rec:valor":"已付金额","rec:saldo":"剩余欠款","quitado":"已付清","f:Dinheiro":"现金","f:Cartão":"刷卡","f:Transferência":"银行转账",
   fardo:"大包",fardos:"大包",pct:"小包","d:PRE":"全黑","d:COL":"彩色带红","d:ROS":"彩色带粉",
   "n:Todo preto":"全黑","n:Meio a meio":"半黑半彩","n:Todo colorido":"全彩","n:Colorido com vermelho":"彩色带红","n:Colorido com rosa":"彩色带粉","n:Cor a definir (antigo)":"颜色待定（旧）"}};
+// Tradução: pega a frase da chave na língua pedida (ou em português, se faltar) e troca {campos} pelos valores.
 const tr=(lang,key,v={})=>{const d=I18N[lang]||I18N.pt,s=key in d?d[key]:key in I18N.pt?I18N.pt[key]:key;return String(s).replace(/\{(\w+)\}/g,(_,k)=>v[k]??"")};
+// Data curta na língua do cliente (chinês usa 12月5日).
 const fmtDcL=(iso,lang)=>{if(!iso)return"";const[y,m,d]=iso.split("-");return lang==="zh"?`${+m}月${+d}日`:`${d}/${m}`};
+// Data completa na língua do cliente.
 const fmtDL=(iso,lang)=>{if(!iso)return"";const[y,m,d]=iso.split("-");return lang==="zh"?`${y}年${+m}月${+d}日`:`${d}/${m}/${y}`};
+// Nome de produto traduzido, se houver tradução cadastrada; senão o próprio nome.
 const nmL=(nome,lang)=>(I18N[lang]||{})["n:"+nome]||nome;
+// Língua do recibo de um cliente (pt, es ou zh). Se o cadastro tiver algo inválido, usa português.
 const cliLang=cid=>{const l=(S.cli.find(c=>c.id===cid)||{}).lang;return LANGS.some(([x])=>x===l)?l:"pt"};
+// Botões PT / ES / 中文 para trocar a língua do recibo na hora de mandar.
 const langChips=(k,id,cur)=>`<div class="lang" role="group" aria-label="Idioma do que vai para o cliente" style="display:flex;gap:6px;align-items:center;margin:10px 0 2px"><span class="hint" style="margin:0 4px 0 0">Mandar em</span>${LANGS.map(([l,t])=>`<button class="chip${l===cur?" on":""}" data-a="lang" data-v="${k}|${id}|${l}" aria-pressed="${l===cur}">${t}</button>`).join("")}</div>`;
+// Forma de pagamento (Pix, Dinheiro…) traduzida para a língua do cliente.
 const formaL=(f,lang)=>(I18N[lang]||{})["f:"+f]||f;
+// Todos os textos fixos do recibo em imagem, já traduzidos para uma língua.
 const recL=lang=>({lang,recebeu:tr(lang,"r:recebeu"),num:tr(lang,"r:num"),total:tr(lang,"r:total"),ass:tr(lang,"r:ass"),assEm:(q,c)=>tr(lang,"r:assEm",{q,c}),feito:tr(lang,"r:feito"),slogan:tr(lang,"r:slogan")});
+// Quantos dias entre duas datas AAAA-MM-DD (meio-dia evita erro de horário de verão).
 const days=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
+// Nomes curtos dos meses, para gráficos.
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+// Deixa só os dígitos de um texto (ex.: telefone "(11) 9 5421-0001" → "11954210001").
 const digits=s=>String(s||"").replace(/\D/g,"");
+// Monta o link wa.me que abre o WhatsApp com a mensagem pronta. Número brasileiro sem DDI ganha o 55.
 const wa=(tel,txt)=>{let d=digits(tel);if(d&&d.length<=11)d="55"+d;return`https://wa.me/${d}?text=${encodeURIComponent(txt)}`};
+// Padroniza o nome da cor ("preta", "PRETO" → "Preto") para o estoque não se dividir em duas linhas.
 const normCor=c=>{c=String(c||"").trim();if(!c)return"Sem cor";c=c[0].toUpperCase()+c.slice(1).toLowerCase();return c==="Preta"?"Preto":c};
 
 /* ================= estado ================= */
+// ESTADO DO APP. S guarda tudo (veja o SEED para os campos); hist guarda versões anteriores para o "desfazer".
+// Lê o que está salvo no aparelho; se não houver nada (ou for de uma versão antiga), começa pelo SEED.
 const KEY="costuri_v1";let S,hist=[];
 try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||S.v!==2)S=SEED();
+// Grava S no aparelho (localStorage). No modo WhatsApp (dados do robô) não grava: é só leitura por enquanto.
 const save=()=>{if(NUVEM){$("#sync").textContent="Do WhatsApp · só leitura";toast("No modo WhatsApp, o que você muda aqui ainda não é salvo.");return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}$("#sync").textContent="Salvo neste aparelho"};
 /* ===== conta do WhatsApp (robô) =====
    O robô manda, depois do PIN, um link app.madrugo.com.br/#entrar=TOKEN&robo=URL.
    O app troca o token por uma sessão e lê os dados da conta. Os dados deste aparelho ficam guardados, intactos. */
+// Sessão do WhatsApp: NUVEM fica preenchido quando o app está mostrando os dados da conta do robô.
 const NKEY="madrugo_nuvem";let NUVEM=null,nuvemNovo=false;
+// Só aceita conversar com o endereço oficial do robô (onrender.com / madrugo.com.br) ou com o computador local, nos testes. Evita link falso.
 const roboOk=u=>{try{const x=new URL(u);if(x.protocol==="http:"&&/^(127\.0\.0\.1|localhost)$/.test(x.hostname))return true;return x.protocol==="https:"&&(/\.onrender\.com$/.test(x.hostname)||/(^|\.)madrugo\.com\.br$/.test(x.hostname))}catch(e){return false}};
+// Lê do aparelho a sessão do WhatsApp guardada (endereço do robô + chave da sessão), se ainda for válida.
 const nuvemLer=()=>{try{const n=JSON.parse(localStorage.getItem(NKEY)||"null");return n&&roboOk(n.robo)&&n.sessao?n:null}catch(e){return null}};
+// Se o app foi aberto pelo link do robô (#entrar=TOKEN&robo=URL), troca o token de uso único por uma sessão e guarda.
 async function nuvemEntrar(){
  const m=(location.hash||"").match(/^#entrar=([A-Za-z0-9_-]+)&robo=([^&]+)$/);if(!m)return;
  history.replaceState(null,"",location.pathname+location.search);
@@ -335,6 +377,7 @@ async function nuvemEntrar(){
  try{const r=await fetch(robo+"/entrar/"+m[1],{method:"POST"});if(!r.ok)throw 0;const j=await r.json();localStorage.setItem(NKEY,JSON.stringify({robo,sessao:j.sessao}));nuvemNovo=true}
  catch(e){toast("Esse link já foi usado ou venceu. Peça outro: mande “link” pro MadruGO.")}
 }
+// Busca no robô os dados da conta do WhatsApp e passa a mostrá-los no lugar dos dados do aparelho.
 async function nuvemCarregar(){
  const n=nuvemLer();if(!n)return false;
  $("#sync").textContent="Buscando seus dados do WhatsApp…";
@@ -344,32 +387,47 @@ async function nuvemCarregar(){
   NUVEM=n;S=e;hist=[];$("#sync").textContent="Do WhatsApp · só leitura";return true}
  catch(e){$("#sync").textContent="";toast("Não consegui buscar seus dados agora. Mostrando os deste aparelho.");return false}
 }
+// Sai do modo WhatsApp e volta a mostrar os dados do aparelho.
 function nuvemSair(){localStorage.removeItem(NKEY);location.reload()}
 /* Levar pro WhatsApp o que já está cadastrado neste aparelho (o robô junta sem apagar e sem duplicar). */
+// O que está salvo neste aparelho (ou a planilha de partida), mesmo quando a tela está mostrando os dados do WhatsApp.
 const dadosAparelho=()=>{let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}return d&&d.v===2?d:SEED()};
+// Quantos clientes, vendas (sem as canceladas) e pagamentos existem num conjunto de dados.
 const contagem=d=>({cli:(d.cli||[]).length,ped:(d.ped||[]).filter(p=>p.status!=="Cancelado").length,rec:(d.rec||[]).length});
+// "1 cliente" / "3 clientes".
 const plural=(n,um,varios)=>n+" "+(n===1?um:varios);
+// Manda os dados deste aparelho para o robô juntar na conta do WhatsApp (sem apagar nem duplicar lá).
 async function levarPara(n){const r=await fetch(n.robo+"/api/importar",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+n.sessao},body:JSON.stringify(dadosAparelho())});if(!r.ok)throw r.status;return r.json()}
+// Frase de resultado depois de levar os dados ("Levei 12 clientes, 30 vendas…").
 function levouMsg(j){return j.clientes||j.vendas||j.pagamentos?`Levei ${plural(j.clientes,"cliente","clientes")}, ${plural(j.vendas,"venda","vendas")} e ${plural(j.pagamentos,"pagamento","pagamentos")}.`:"Já estava tudo lá. Nada novo pra levar."}
+// Abre a janela que oferece levar os dados do aparelho pro WhatsApp. Devolve false se não houver nada para levar.
 function ofertaLevar(){const c=contagem(dadosAparelho());if(!c.cli&&!c.ped&&!c.rec)return false;
  open(head("Levar seus dados pro WhatsApp",`Neste aparelho tem ${plural(c.cli,"cliente","clientes")}, ${plural(c.ped,"venda","vendas")} e ${plural(c.rec,"pagamento","pagamentos")}.`)+`<p>Levo tudo pra sua conta do MadruGO no WhatsApp. Aí o robô já conhece seus clientes, seus preços e quem te deve.</p><p class="muted">Nada é apagado daqui. Se você levar de novo, o que já foi não entra duas vezes.</p><div class="wrap" style="margin-top:14px"><button class="btn pri" data-a="levar">Levar meus dados</button><button class="btn" data-a="close">Agora não</button></div><div class="err" id="lvE"></div>`);return true}
+// Botão "Levar meus dados" quando já está conectado ao WhatsApp: leva, recarrega e mostra o resultado.
 async function levar(b){b.disabled=true;b.textContent="Levando…";try{const j=await levarPara(NUVEM);await nuvemCarregar();render();close();yay("Pronto ✅",levouMsg(j))}
  catch(e){b.disabled=false;b.textContent="Levar meus dados";$("#lvE").textContent=e===401?"Sua entrada venceu. Mande “link” pro MadruGO e toque no link de novo.":"Não consegui levar agora. Confira a internet e tente de novo."}}
+// Para quem ainda não entrou: lê o link colado, abre a sessão, leva os dados e passa a mostrar o WhatsApp.
 async function levarComLink(b){const m=String($("#lvLink").value||"").match(/#entrar=([A-Za-z0-9_-]+)&robo=([^&\s]+)/),robo=m&&decodeURIComponent(m[2]);
  if(!m||!roboOk(robo)){$("#lvE").textContent="Cole o link inteiro que o MadruGO mandou no WhatsApp.";return}
  b.disabled=true;b.textContent="Levando…";
  try{const r=await fetch(robo+"/entrar/"+m[1],{method:"POST"});if(!r.ok)throw "link";const n={robo,sessao:(await r.json()).sessao};
   const j=await levarPara(n);localStorage.setItem(NKEY,JSON.stringify(n));await nuvemCarregar();render();close();yay("Pronto ✅",levouMsg(j))}
  catch(e){b.disabled=false;b.textContent="Levar meus dados";$("#lvE").textContent=e==="link"?"Esse link já foi usado ou venceu. Mande “link” pro MadruGO e cole o novo.":"Não consegui levar agora. Confira a internet e tente de novo."}}
+// Tela "Entrar com o WhatsApp" (ou "Conectado"), com o passo a passo e a opção de levar os dados.
 function nuvemTela(){open(head(NUVEM?"Conectado ao WhatsApp":"Entrar com o WhatsApp",NUVEM?"Você está vendo o que anotou pelo robô.":"Veja aqui o que você anotou pelo robô do MadruGO.")+(NUVEM
  ?`<p class="muted">Por enquanto é só para ver. O que você muda aqui ainda não é salvo. Os dados que já estavam neste aparelho continuam guardados.</p><div class="wrap" style="margin-top:14px"><button class="btn pri" data-a="ofertaLevar">Levar os dados deste aparelho pro WhatsApp</button><button class="btn" data-a="nuvemSair">Sair e voltar aos dados deste aparelho</button></div>`
  :`<ol style="line-height:1.7;padding-left:1.2em"><li>No WhatsApp, mande <b>link</b> pro MadruGO.</li><li>Ele pede o seu <b>PIN</b>. Responda com ele.</li><li>Toque no link que chegar <b>neste aparelho</b>, ou abra ele no navegador do computador. O link vale 15 minutos e uma vez só.</li></ol><p class="muted">Os dados que já estão neste aparelho não são apagados.</p>
  <h3 style="margin-top:18px">Seus clientes já estão neste aparelho?</h3><p>Copie o link que o MadruGO mandou, cole aqui e eu levo seus clientes, vendas e pagamentos pro WhatsApp.</p><input id="lvLink" aria-label="Link que o MadruGO mandou" placeholder="Cole aqui o link do WhatsApp" autocomplete="off"><div class="wrap" style="margin-top:10px"><button class="btn pri" data-a="levarLink">Levar meus dados</button></div><div class="err" id="lvE"></div>`))}
+// Guarda uma cópia do estado antes de uma mudança, para o "desfazer" (até 20 passos).
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>20)hist.shift()};
+// Volta o estado para a última cópia guardada.
 const undo=()=>{const h=hist.pop();if(h){S=JSON.parse(h);save();render();toast("Desfeito")}};
+// Próximo código livre de uma lista: nid(S.ped,"P") → "P0013" se o maior for P0012.
 const nid=(arr,p,pad=4)=>{let m=0;arr.forEach(x=>{const n=parseInt(String(x.id).replace(/\D/g,""),10);if(n>m)m=n});return p+String(m+1).padStart(pad,"0")};
 /* Junta um backup de outro aparelho/endereço no que já está aqui, sem apagar nada.
    Mesma pessoa (telefone ou nome) vira uma só; id repetido ganha id novo e as ligações acompanham; colar de novo não duplica. Devolve quantos itens entraram. */
+// Junta um backup de outro aparelho no que já está aqui, sem apagar nada.
+// Pessoas iguais (mesmo nome/telefone) viram uma só; códigos repetidos são renumerados e as referências acompanham. Devolve quantos itens novos entraram.
 function juntar(d){
  const nm=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim(),dg=x=>String(x||"").replace(/\D/g,"").slice(-8);
  const D=JSON.parse(JSON.stringify(d)),M={},ID={cli:["C",4],cost:["c",1],ins:["I",4],lotes:["L",4],ped:["P",4],rec:["R",4],pagC:["PC",4],fretes:["T",4],lanc:["X",4],comp:["CP",4]};
@@ -392,26 +450,39 @@ function juntar(d){
  return n}
 
 /* ================= contas ================= */
+// Modelo (estojo 1 zíper, 2 zíperes…) pelo código; se não existir, um modelo vazio para a tela não quebrar.
 const mod=id=>S.modelos.find(m=>m.id===id)||{nome:"?",curto:"?",costura:0,preco:0};
 /* ===== insumos: ficha técnica (o que vai em cada peça), baixa no corte, quanto dá para cortar e médias =====
    Ideia do ERPNext/Odoo (ficha técnica = "bill of materials"): cada modelo tem a receita; o corte consome a receita × peças.
    Zíper é comprado por metro e cortado em tiras (padrão 27 cm). Linha pode ser "1 cone rende N peças". */
+// Nome sem acento e em minúsculas, para comparar nomes de insumo.
 const nmI=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+// Insumo (zíper, cursor, tecido…) pelo código.
 const insDe=id=>S.ins.find(i=>i.id===id);
+// Arredonda em 4 casas (evita 0,30000000004 nas contas de metro de zíper).
 const r4=v=>Math.round(v*1e4)/1e4;
+// Quantidade com até 2 casas, no padrão brasileiro.
 const fq=v=>(+v||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
+// Garante que existam as listas de insumos e os básicos (zíper e cursor) antes de qualquer tela usar.
 function insPrep(){S.ins=S.ins||[];S.insMov=S.insMov||[];if(!S.modelos)return;
  const acha=n=>S.ins.find(i=>nmI(i.nome)===nmI(n));
  let z=acha("Zíper");if(!z){z={id:nid(S.ins,"I"),nome:"Zíper",un:"m",est:0,min:0,preco:0};S.ins.push(z)}else if(z.un==="un"&&!z.est)z.un="m";
  let c=acha("Cursor");if(!c){c={id:nid(S.ins,"I"),nome:"Cursor",un:"un",est:0,min:0,preco:0};S.ins.push(c)}
  S.modelos.forEach(m=>{if(m.ficha)return;const n=+((/(\d)\s*z/i.exec(m.curto||"")||/(\d)\s*z[ií]per/i.exec(m.nome||"")||[])[1]||0);m.ficha=n?[{ins:z.id,q:n,cm:27},{ins:c.id,q:n}]:[]})}
+// Ficha técnica de um modelo: quanto de cada insumo vai em UMA peça (por rendimento, por centímetro ou por quantidade).
 const consPeca=mid=>((mod(mid).ficha)||[]).map(f=>({ins:f.ins,q:f.rende>0?1/f.rende:f.cm>0?(+f.q||0)*f.cm/100:+f.q||0,f})).filter(x=>x.q>0&&insDe(x.ins));
+// Quantas peças do modelo dá para cortar com o estoque de insumos atual, e qual insumo acaba primeiro.
 function podeFazer(mid){let n=Infinity,lim="";consPeca(mid).forEach(x=>{const i=insDe(x.ins),k=Math.floor((Math.max(0,+i.est||0)+1e-9)/x.q);if(k<n){n=k;lim=i.nome}});return n===Infinity?null:{n,lim}}
+// Texto de quanto de um insumo vai em N peças (ex.: "12 m de zíper (40 tiras de 30 cm)").
 const insTxt=(x,n)=>{const i=insDe(x.ins),q=x.q*n;return`${fq(q)} ${esc(i.un)} de ${esc(i.nome.toLowerCase())}${x.f.cm>0?` (${fq((+x.f.q||0)*n)} tiras de ${fq(x.f.cm)} cm)`:""}`};
+// Aviso no formulário de corte: o que vai ser gasto e o que vai faltar para N peças.
 function insUso(mid,n){const cs=consPeca(mid);if(!n||!cs.length)return"";const falta=cs.filter(x=>x.q*n>(+insDe(x.ins).est||0)+1e-9);
  return`<br>Vai usar: ${cs.map(x=>insTxt(x,n)).join(" · ")}`+(falta.length?`<br><b style="color:var(--late,#e5484d)">Falta ${falta.map(x=>{const i=insDe(x.ins);return`${fq(r4(x.q*n-(+i.est||0)))} ${esc(i.un)} de ${esc(i.nome.toLowerCase())}`}).join(" e ")}</b> no estoque. Dá para enviar assim mesmo.`:"")}
+// Ao enviar um corte, tira do estoque os insumos usados e anota o movimento.
 function insBaixa(l){consPeca(l.mod).forEach(x=>{const i=insDe(x.ins),q=r4(x.q*l.env);i.est=r4((+i.est||0)-q);S.insMov.push({data:l.data,ins:i.id,q:-q,op:"Corte",ref:l.id})})}
+// Ao apagar um corte, devolve ao estoque os insumos que ele tinha tirado.
 function insVolta(lid){(S.insMov||[]).filter(m=>m.ref===lid).forEach(m=>{const i=insDe(m.ins);if(i)i.est=r4((+i.est||0)-m.q)});S.insMov=(S.insMov||[]).filter(m=>m.ref!==lid)}
+// Médias dos últimos 12 meses: peças produzidas e vendidas por mês e por modelo (para planejar a produção).
 function medias(){const t=today(),d=new Date(t+"T12:00"),meses=[];for(let k=1;k<=12;k++){const x=new Date(d.getFullYear(),d.getMonth()-k,1);meses.push(x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0"))}
  const prod={},vend={},porMod={};S.lotes.forEach(l=>{const m=(l.ret||"").slice(0,7);if(meses.includes(m)&&+l.dev>0){prod[m]=(prod[m]||0)+(+l.dev);porMod[l.mod]=(porMod[l.mod]||0)+(+l.dev)}});
  S.ped.forEach(p=>{const m=(p.data||"").slice(0,7);if(meses.includes(m)){const q=pedPecas(p);if(q>0)vend[m]=(vend[m]||0)+q}});
@@ -424,10 +495,12 @@ function medias(){const t=today(),d=new Date(t+"T12:00"),meses=[];for(let k=1;k<
  const ins=S.ins.map(i=>{let consMes=0;Object.entries(porMod).forEach(([m,q])=>{const x=consPeca(m).find(c=>c.ins===i.id);if(x)consMes+=prodMedia*(q/totMod)*x.q});consMes=r4(consMes);
   return{id:i.id,nome:i.nome,un:i.un,est:+i.est||0,consMes,dias:consMes>0?Math.floor((Math.max(0,+i.est||0))/(consMes/30.4)):null,comprar:consMes>0?Math.max(0,r4(consMes-(+i.est||0))):0}});
  return{prodMedia,mesesProd,vendaMedia,mesesVenda,estoqueHoje,naRua,diasRest,fimAno:Math.round(estoqueHoje+saldo*diasRest/30.4),em12:Math.round(estoqueHoje+saldo*12),ins,serie:meses.slice().reverse().map(m=>({m,p:prod[m]||0,v:vend[m]||0}))}}
+// Formulário da ficha técnica: quanto de cada insumo vai em cada modelo.
 function fFicha(){insPrep();open(head("Ficha técnica","O que vai em cada peça. Quando você envia um corte, o app tira isso do estoque.")+`<form id="fFi">${S.modelos.map(m=>`<div class="grp">${esc(m.nome)}</div>${S.ins.map(i=>{const f=(m.ficha||[]).find(x=>x.ins===i.id)||{};const metro=i.un==="m";
   return`<div class="two" style="align-items:end"><div><label>${esc(i.nome)} ${metro?"(tiras por peça)":"("+esc(i.un)+" por peça)"}</label><input data-m="${m.id}" data-i="${i.id}" data-f="q" type="number" step="0.001" inputmode="decimal" value="${f.q||""}" placeholder="0"></div><div><label>${metro?"Tamanho da tira (cm)":"ou 1 "+esc(i.un)+" rende (peças)"}</label><input data-m="${m.id}" data-i="${i.id}" data-f="${metro?"cm":"rende"}" type="number" step="0.1" inputmode="decimal" value="${(metro?f.cm:f.rende)||""}" placeholder="${metro?"27":"—"}"></div></div>`}).join("")}`).join("")}
  <p class="hint">Linha: se 1 cone dá para uns 500 estojos, deixe "por peça" vazio e escreva 500 em "rende". Zíper: o estoque fica em metros; a tira é o pedaço que vai em cada estojo.</p><button class="btn pri full" type="submit">Salvar ficha</button></form>`);
  $("#fFi").onsubmit=e=>{e.preventDefault();snap();S.modelos.forEach(m=>{m.ficha=S.ins.map(i=>{const g=k=>{const el=$(`#fFi [data-m="${m.id}"][data-i="${i.id}"][data-f="${k}"]`);return el?+el.value||0:0};const it={ins:i.id,q:g("q")};if(i.un==="m"){it.cm=g("cm")||(it.q?27:0)}else{const r=g("rende");if(r)it.rende=r}return it}).filter(it=>it.q>0||it.rende>0)});commit("Ficha técnica salva")}}
+// Tela das médias mensais, com gráfico de barras de produção e venda.
 function fMedias(){const M=medias(),mx=Math.max(1,...M.serie.map(x=>Math.max(x.p,x.v)));
  const prev=(v,quando)=>v>=0?`<b>${n0(v)}</b> peças ${quando}`:`<b style="color:var(--late,#e5484d)">faltam ${n0(-v)}</b> peças ${quando}`;
  open(head("Médias e previsão","Últimos 12 meses fechados. A média conta só os meses em que teve movimento.")+`
@@ -436,66 +509,113 @@ function fMedias(){const M=medias(),mx=Math.max(1,...M.serie.map(x=>Math.max(x.p
  <div class="grp">Mês a mês</div><div class="list">${M.serie.filter(x=>x.p||x.v).map(x=>`<div class="row s-acc"><span class="t">${MES[+x.m.slice(5)-1]} ${x.m.slice(2,4)}</span><span class="v">${n0(x.p)}<small>feitas · ${n0(x.v)} vendidas</small></span><span class="s"><span style="display:inline-block;height:6px;border-radius:3px;background:var(--acc,#f5b301);width:${Math.round(x.p/mx*100)}%"></span></span></div>`).join("")||`<p class="empty">Sem produção nem venda nos últimos 12 meses.</p>`}</div>
  <div class="grp">Insumos no ritmo de hoje</div><div class="list">${M.ins.map(i=>`<div class="row s-${i.dias!==null&&i.dias<15?"late":"ok"}"><span class="t">${esc(i.nome)}</span><span class="v">${fq(i.est)} ${esc(i.un)}<small>${i.consMes?"gasta "+fq(i.consMes)+" "+esc(i.un)+"/mês":"sem ficha"}</small></span><span class="s">${i.dias===null?"Preencha a ficha técnica para saber quanto dura.":i.dias<1?"Acabou. Para um mês, compre "+fq(i.comprar)+" "+esc(i.un)+".":"Dá para uns "+i.dias+" dias"+(i.comprar>0?" · para um mês, compre "+fq(i.comprar)+" "+esc(i.un):"")}</span></div>`).join("")}</div>`)}
 
+// PRODUTOS E PEDIDOS. tipo = pacote pelo código (ex.: 2Z-PRE); fardo = fardo pelo código.
 const tipo=c=>S.tipos.find(t=>t.cod===c);
+// Fardo pelo código (ex.: 2Z-MEI = fardo de 2 zíperes meio a meio).
 const fardo=c=>S.fardos.find(f=>f.cod===c);
+// Quantos pacotes tem um fardo (normalmente 40).
 const fdPac=f=>Object.values(f.comp).reduce((a,b)=>a+b,0);
+// Quantas peças tem um fardo (pacotes × peças por pacote).
 const fdPecas=f=>Object.entries(f.comp).reduce((a,[c,n])=>{const t=tipo(c);return a+n*(t?porPac(t):0)},0);
+// Descreve o que vai no fardo ("20 todo preto, 10 c/ vermelho…").
 const fdDesc=(f,q=1)=>Object.entries(f.comp).map(([c,n])=>{const t=tipo(c);return`${n0(n*q)} ${t?(t.cod.endsWith("PRE")?"todo preto":t.cod.endsWith("COL")?"c/ vermelho":t.cod.endsWith("ROS")?"c/ rosa":t.nome.toLowerCase()):c}`}).join(" · ");
+// Quantos pacotes um item do pedido representa (o preço é por pacote).
 const itPac=i=>{if(ehGen(i))return i.qtd;if(i.un==="F"){const f=fardo(i.cod);return f?i.qtd*fdPac(f):0}return i.qtd};
+// Quantas peças um item do pedido representa (para estoque e relatórios).
 const itPecas=i=>{if(ehGen(i)){const p=prod(i.cod);return i.qtd*((p&&p.unid&&p.unid[i.un])||GEN[i.un])}if(i.un==="F"){const f=fardo(i.cod);return f?i.qtd*fdPecas(f):0}const t=tipo(i.cod);return t?i.qtd*porPac(t):0};
 // Produtos de qualquer ramo (S.prods): unidade (UN), dúzia (DZ), pacote (PC), caixa (CX), fardo (FD).
 const GEN={UN:1,DZ:12,PC:1,CX:1,FD:1};const prod=id=>(S.prods||[]).find(x=>x.id===id);const ehGen=i=>i.un in GEN;
+// Abreviação da unidade em português (un, dz, pct, cx, fardo).
 const unPt=(u,q)=>({UN:"un",DZ:"dz",PC:"pct",CX:"cx",FD:q>1?"fardos":"fardo"})[u];
+// Nome do item de produto genérico ("10 un Mochila"), na língua pedida.
 const genNome=(i,lang)=>{const p=prod(i.cod);const u=lang==="pt"||!lang?unPt(i.un,i.qtd):tr(lang,"u:"+i.un+(i.qtd>1?"s":""));return`${n0(i.qtd)}${lang==="zh"?"":" "}${u} ${p?p.nome:i.cod}`};
+// Nome do item do pedido em português ("2 fardos 2Z · Meio a meio").
 const itNome=i=>{if(ehGen(i))return genNome(i,"pt");if(i.un==="F"){const f=fardo(i.cod);return`${n0(i.qtd)} fardo${i.qtd>1?"s":""} ${f?mod(f.mod).curto+" · "+f.nome:i.cod}`}const t=tipo(i.cod);return`${n0(i.qtd)} pct ${t?mod(t.mod).curto+" · "+t.nome.replace("Colorido com ","c/ "):i.cod}`};
+// Quantas peças tem um pacote.
 const porPac=t=>Object.values(t.comp).reduce((a,b)=>a+b,0);
+// Descrição do fardo na língua do cliente.
 const fdDescL=(f,q,lang)=>lang==="pt"||!lang?fdDesc(f,q):Object.entries(f.comp).map(([c,n])=>{const t=tipo(c),k=t&&["PRE","COL","ROS"].find(s=>t.cod.endsWith(s));return`${n0(n*q)} ${t?(k?tr(lang,"d:"+k):nmL(t.nome,lang)):c}`}).join(" · ");
+// Nome do item do pedido na língua do cliente (usado no recibo e na mensagem).
 const itNomeL=(i,lang)=>{if(lang==="pt"||!lang)return itNome(i);if(ehGen(i))return genNome(i,lang);if(i.un==="F"){const f=fardo(i.cod);return`${n0(i.qtd)} ${tr(lang,i.qtd>1?"fardos":"fardo")} ${f?mod(f.mod).curto+" · "+nmL(f.nome,lang):i.cod}`}const t=tipo(i.cod);return`${n0(i.qtd)} ${tr(lang,"pct")} ${t?mod(t.mod).curto+" · "+nmL(t.nome,lang):i.cod}`};
+// COSTURA E SALDOS. Costureira pelo código.
 const cos=id=>S.cost.find(c=>c.id===id)||{nome:"?"};
+// Cliente pelo código.
 const cliente=id=>S.cli.find(c=>c.id===id)||{nome:"?"};
+// Quanto pagar por um corte: peças devolvidas × preço por peça + ajuste.
 const lApagar=l=>Math.round((l.dev*l.preco+(l.aj||0))*100)/100;
+// Peças de um corte que ainda estão com a costureira.
 const lNaRua=l=>Math.max(0,l.env-l.dev-(l.def||0)-(l.fech?l.env:0));
+// O corte ainda não voltou inteiro (e não foi encerrado).
 const lAberto=l=>!l.fech&&l.dev+(l.def||0)<l.env;
+// Quanto a fábrica deve a uma costureira: total dos cortes devolvidos menos o que já foi pago.
 const saldoC=cid=>{const a=S.lotes.filter(l=>l.cid===cid).reduce((s,l)=>s+lApagar(l),0);const p=S.pagC.filter(p=>p.cid===cid).reduce((s,p)=>s+p.valor,0);return Math.round((a-p)*100)/100};
+// Data do último pagamento feito à costureira.
 const ultPag=cid=>S.pagC.filter(p=>p.cid===cid).map(p=>p.data).sort().pop()||"";
+// Data da última retirada de peças da costureira.
 const ultRet=cid=>S.lotes.filter(l=>l.cid===cid&&l.ret).map(l=>l.ret).sort().pop()||"";
+// Valor total do pedido (pacotes × preço de cada item).
 const pedTotal=p=>p.itens.reduce((s,i)=>s+itPac(i)*i.preco,0);
+// Total de peças do pedido.
 const pedPecas=p=>p.itens.reduce((s,i)=>s+itPecas(i),0);
+// Quanto o cliente deve: vendas não canceladas menos pagamentos recebidos.
 const saldoCli=id=>{const v=S.ped.filter(p=>p.cli===id&&p.status!=="Cancelado").reduce((s,p)=>s+pedTotal(p),0);const r=S.rec.filter(r=>r.cli===id).reduce((s,r)=>s+r.valor,0);return Math.round((v-r)*100)/100};
+// Soma N dias a uma data AAAA-MM-DD.
 const addD=(iso,n)=>{const d=new Date(iso+"T12:00");d.setDate(d.getDate()+n);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+// Parcelas de todos os pedidos de um cliente, em ordem, já descontando os pagamentos.
+// Os pagamentos quitam primeiro as parcelas mais antigas; cada parcela sai com quanto falta (resta) e quando foi paga.
 const parcCli=id=>{const ps=[];S.ped.filter(p=>p.cli===id&&p.status!=="Cancelado").sort((a,b)=>a.data<b.data?-1:1).forEach(p=>{const tot=pedTotal(p);if(p.parc&&p.parc.length)p.parc.forEach((q,i)=>ps.push({ped:p.id,n:i+1,de:p.parc.length,venc:q.venc,valor:q.valor}));else ps.push({ped:p.id,n:1,de:1,venc:addD(p.data,S.cfg.prazoPag),valor:tot})});
  ps.sort((a,b)=>a.venc<b.venc?-1:a.venc>b.venc?1:0);const rs=S.rec.filter(r=>r.cli===id&&r.valor>0).sort((a,b)=>a.data<b.data?-1:1);let ri=0,sobra=rs.length?rs[0].valor:0;
  ps.forEach(q=>{let falta=q.valor;while(falta>0.009&&ri<rs.length){const u=Math.min(falta,sobra);falta-=u;sobra-=u;if(falta<=0.009)q.pagoEm=rs[ri].data;if(sobra<=0.009){ri++;sobra=ri<rs.length?rs[ri].valor:0}}q.resta=Math.max(0,Math.round(falta*100)/100)});
  const neg=S.rec.filter(r=>r.cli===id&&r.prox).sort((a,b)=>a.data<b.data?-1:1).pop();ps.forEach(q=>{if(q.resta>0&&neg&&neg.prox>q.venc&&neg.data>=q.venc)q.combinado=neg.prox});return ps};
+// Data da próxima parcela em aberto do cliente.
 const proxAcerto=id=>{const q=parcCli(id).find(q=>q.resta>0);return q?(q.combinado||q.venc):""};
+// Quanto do cliente já venceu e não foi pago.
 const vencidoCli=id=>{const t=today();return parcCli(id).filter(q=>q.resta>0&&(q.combinado||q.venc)<t).reduce((s,q)=>s+q.resta,0)};
+// Nota de pontualidade do cliente (% das parcelas pagas em até 2 dias do vencimento). Só aparece com 2 ou mais parcelas.
 const notaPag=id=>{const ps=parcCli(id).filter(q=>q.pagoEm||(q.resta>0&&(q.combinado||q.venc)<today()));if(ps.length<2)return null;const ok=ps.filter(q=>q.pagoEm&&days(q.combinado||q.venc,q.pagoEm)<=2).length;return Math.round(ok/ps.length*100)};
+// ESTOQUE. Saldo atual de cada coisa somando todos os movimentos (S|modelo|cor = peças soltas, P|pacote, F|fardo).
 const estq=()=>{const e={};S.mov.forEach(m=>{e[m.k]=(e[m.k]||0)+m.q});return e};
+// Nome legível de uma chave de estoque.
 const keyName=k=>{const p=k.split("|");if(p[0]==="S")return`${mod(p[1]).nome} · ${p[2]}`;if(p[0]==="F"){const f=fardo(p[1]);return f?`Fardo ${mod(f.mod).curto} · ${f.nome}`:p[1]}const t=tipo(p[1]);return t?`Pacote ${mod(t.mod).curto} · ${t.nome}`:p[1]};
+// Quantas peças representa uma quantidade de uma chave de estoque.
 const keyPecas=(k,q)=>{const p=k.split("|");if(p[0]==="S")return q;if(p[0]==="F"){const f=fardo(p[1]);return f?q*fdPecas(f):0}const t=tipo(p[1]);return t?q*porPac(t):0};
+// Quantos fardos equivalem a N peças de um modelo.
 const fardosEq=(m,q)=>{const f=S.fardos.find(f=>f.mod===m&&f.ativo);return f?q/fdPecas(f):0};
 
 /* ================= interface base ================= */
+// INTERFACE. Aba aberta e filtros escolhidos em cada aba.
 let tab="inicio",cF="todas",eF="F",vF="clientes";
+// Aviso rápido no rodapé da tela; com u=true mostra também o botão "Desfazer".
 function toast(t,u){const e=$("#toast");$("#toastT").textContent=t;$("#toastB").hidden=!u;e.style.display="flex";e.classList.remove("in");void e.offsetWidth;e.classList.add("in");clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display="none",u?6000:2400)}
+// Comemoração grande no meio da tela (ex.: "Corte enviado ✂").
 function yay(t,s){const e=$("#yay");e.innerHTML=`${esc(t)}${s?`<small>${esc(s)}</small>`:""}`;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),1800)}
+// Acessibilidade: liga cada rótulo ao seu campo para leitores de tela, e repete isso sozinho sempre que a tela muda.
 let _rid=0;function rotular(root){root.querySelectorAll("label:not([for])").forEach(l=>{if(l.querySelector("input,select,textarea"))return;let n=l.nextElementSibling;while(n&&n.tagName!=="LABEL"&&!n.matches("input,select,textarea")&&!n.querySelector("input,select,textarea"))n=n.nextElementSibling;if(!n||n.tagName==="LABEL")return;const c=n.matches("input,select,textarea")?n:n.querySelector("input,select,textarea");if(!c.id)c.id="cp"+(++_rid);l.htmlFor=c.id});
  root.querySelectorAll("input:not([type=hidden]),select,textarea").forEach(c=>{if((c.labels&&c.labels.length)||c.getAttribute("aria-label"))return;const lb=c.closest("div")&&c.closest("div").querySelector("label");const t=(lb&&lb.textContent)||c.placeholder||c.name||"";if(t.trim())c.setAttribute("aria-label",t.trim())})}
 try{let pend=0;new MutationObserver(()=>{if(pend)return;pend=1;queueMicrotask(()=>{pend=0;rotular(document.body)})}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+// Abre a janela de baixo (sheet) com o HTML dado e põe o cursor no primeiro campo (no computador).
 const open=h=>{$("#panel").innerHTML=h;$("#sheet").classList.add("on");$("#panel").scrollTop=0;const f=$("#panel input:not([type=hidden]),#panel select");if(f&&matchMedia("(hover:hover)").matches)f.focus()};
+// Fecha a janela de baixo.
 const close=()=>$("#sheet").classList.remove("on");
+// Cabeçalho padrão das janelas: título, subtítulo e botão de fechar.
 const head=(t,sub)=>`<div class="ph"><div><h2>${esc(t)}</h2>${sub?`<p class="hint" style="margin:0">${sub}</p>`:""}</div><button class="x" data-a="close" aria-label="Fechar">✕</button></div>`;
+// Monta as opções de um <select>, marcando a escolhida.
 const opts=(arr,sel,f)=>arr.map(x=>{const[v,l]=f(x);return`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(l)}</option>`}).join("");
+// Depois de uma mudança: salva, redesenha a tela, fecha a janela e avisa (toast ou comemoração).
 const commit=(msg,big)=>{save();render();close();if(big)yay(big[0],big[1]);else toast(msg,true)};
 
+// Redesenha a aba aberta. Toda mudança de dados termina chamando render() (direto ou pelo commit).
 function render(){insPrep();
  $("#sync").textContent=NUVEM?"Do WhatsApp · só leitura":S.demo?"Dados da planilha":"Salvo no aparelho";
  rInicio();rCostura();rEstoque();rVendas();rMais();
 }
 
 /* ================= saúde do negócio, dados que o app conhece, fechar o dia ================= */
+// SAÚDE DO NEGÓCIO. Quantos dias tem um mês.
 const diasMes=(y,m)=>new Date(y,m,0).getDate();
+// Total vendido entre duas datas (sem pedidos cancelados).
 const vendasEntre=(a,b)=>S.ped.filter(p=>p.status!=="Cancelado"&&p.data>=a&&p.data<=b).reduce((s,p)=>s+pedTotal(p),0);
+// Termômetro do negócio em até 3 sinais: dinheiro a receber em dia, vendas contra o mês passado e produção no ritmo da meta.
 function saude(){const t=today(),[y,m,d]=t.split("-").map(Number),F=[];
  if(!S.ped.some(p=>p.status!=="Cancelado")&&!S.lotes.length)return{nota:null,cor:"sem",tit:"Saúde do negócio",fatores:[],frase:"Anote suas primeiras vendas e recebimentos: aqui vai aparecer, num olhar, se o negócio está bem."};
  // 1. dinheiro a receber em dia
@@ -514,6 +634,7 @@ function saude(){const t=today(),[y,m,d]=t.split("-").map(Number),F=[];
  const pw=F.reduce((a,f)=>a+f.peso,0),nota=Math.round(F.reduce((a,f)=>a+f.nota*f.peso,0)/pw),cor=nota>=75?"ok":nota>=50?"amb":"out",pior=[...F].sort((a,b)=>a.nota-b.nota)[0];
  const tit=cor==="ok"?"Seu negócio está bem":cor==="amb"?"Seu negócio está no amarelo":"Seu negócio precisa de atenção";
  return{nota,cor,tit,fatores:F,frase:pior.nota<75?"Para subir: "+pior.dica+".":"Continue assim: "+F.map(f=>f.txt).join(" · ")+"."}}
+// Lista do que o app já sabe e do que falta cadastrar (telefone dos clientes, preços…), com o ganho de completar cada um.
 function dadosApp(){const t=today(),s7=addD(t,-6),s30=addD(t,-29),semTel=S.cli.find(c=>!digits(c.tel||"")),I=[];
  const ps30=S.ped.filter(p=>p.status!=="Cancelado"&&p.data>=s30),aberto=S.cli.some(c=>saldoCli(c.id)>0.01),semAss=[...ps30].reverse().find(p=>!p.ass);
  I.push({k:"fab",ok:!!(S.cfg.empresa||"").trim(),t:"Fábrica cadastrada",ganho:"O nome da sua fábrica sai nos recibos e nas cobranças",btn:`<button class="btn sm" data-a="m" data-v="empresa">Colocar</button>`});
@@ -525,10 +646,14 @@ function dadosApp(){const t=today(),s7=addD(t,-6),s30=addD(t,-29),semTel=S.cli.f
  if(S.cost.some(c=>c.ativa))I.push({k:"costura",ok:S.lotes.some(l=>(l.data>=addD(t,-13)&&l.data<=t)||(l.ret&&l.ret>=addD(t,-13))),t:"Costura das últimas 2 semanas",ganho:"Saiba quanto está na rua e quanto deve a cada costureira",btn:`<button class="btn sm" data-a="fEnviar">Anotar corte</button>`});
  return{itens:I,pct:Math.round(I.filter(i=>i.ok).length/I.length*100)}}
 /* sequência de dias fechados: domingo não conta nem quebra; hoje aberto ainda não quebra; 1 folga por semana (seg–sáb) */
+// Quantos dias seguidos o dono fechou o dia. Domingo não conta; hoje ainda aberto não quebra; 1 folga por semana.
 function seqDias(){const D=S.dias||{},folga={};let d=today(),n=0;if(!D[d])d=addD(d,-1);for(let i=0;i<400;i++){const wd=new Date(d+"T12:00").getDay();if(wd===0){d=addD(d,-1);continue}if(D[d]){n++;d=addD(d,-1);continue}const wk=addD(d,-((wd+6)%7));if(folga[wk])break;folga[wk]=1;d=addD(d,-1)}return n}
 /* descobertas tiradas dos dados da fábrica: a recompensa que muda a cada dia */
+// Nomes dos dias da semana.
 const DSEM=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+// Quantos dias entre duas datas.
 const diasEntre=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
+// Frases curtas tiradas dos dados (melhor cliente, modelo que mais vende…), uma diferente a cada dia.
 function descobertas(){const t=today(),ym=t.slice(0,7),O=[],vale=S.ped.filter(p=>p.status!=="Cancelado"&&p.data<=t);
  S.cli.forEach(c=>{const ds=[...new Set(vale.filter(p=>p.cli===c.id).map(p=>p.data))].sort();if(ds.length<3)return;const iv=ds.slice(1).map((d,i)=>diasEntre(ds[i],d)),med=Math.round(iv.reduce((a,b)=>a+b,0)/iv.length),ult=ds[ds.length-1],faz=diasEntre(ult,t),nome=c.nome.split(" ")[0];if(med<1||med>60)return;
   if(faz>med*2)O.push({k:"sumiu",t:`${nome} não compra há ${faz} dias (costumava comprar a cada ${med}). Que tal oferecer hoje?`,btn:c.tel?`<a class="btn wa sm" href="${wa(c.tel,msgOferta(c,cliLang(c.id)))}" target="_blank" rel="noopener">Oferecer</a>`:""});
@@ -539,6 +664,7 @@ function descobertas(){const t=today(),ym=t.slice(0,7),O=[],vale=S.ped.filter(p=
  const [y,m,d]=t.split("-").map(Number),pm=m===1?12:m-1,py=m===1?y-1:y,z=n=>String(n).padStart(2,"0"),rc=(a,b)=>S.rec.filter(r=>r.data>=a&&r.data<=b).reduce((s,r)=>s+r.valor,0),r1=rc(ym+"-01",t),r0=rc(`${py}-${z(pm)}-01`,`${py}-${z(pm)}-${z(Math.min(d,diasMes(py,pm)))}`);
  if(r1>0&&r0>0){const pc=Math.round((r1/r0-1)*100);O.push({k:"receb",t:pc>=0?`Você já recebeu ${brl(r1)} este mês: ${pc}% a mais que no mesmo período do mês passado. 💪`:`Este mês entrou ${brl(r1)}, ${-pc}% a menos que no mesmo período do mês passado. Cobrar hoje ajuda a virar.`,btn:""})}
  return O}
+// Janela "Fechar o dia": resumo do que vendeu, recebeu e pagou hoje e o que cobrar amanhã.
 function fecharDia(){const t=today(),am=addD(t,1),vend=vendasEntre(t,t),rec=S.rec.filter(r=>r.data===t).reduce((s,r)=>s+r.valor,0),pc=(S.pagC||[]).filter(p=>p.data===t).reduce((s,p)=>s+p.valor,0);
  const cob=S.cli.map(c=>({c,v:parcCli(c.id).filter(q=>q.resta>0&&!q.acomb&&(q.combinado||q.venc)<=am).reduce((s,q)=>s+q.resta,0)})).filter(x=>x.v>0.01).sort((a,b)=>b.v-a.v);
  open(head("Fechar o dia",new Date(t+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}))+`<div class="kpis" style="margin:8px 0"><div class="kpi ${vend?"k-in":""}"><b>${brl(vend)}</b><span>vendeu hoje</span></div><div class="kpi ${rec?"k-in":""}"><b>${brl(rec)}</b><span>recebeu hoje</span></div><div class="kpi ${pc?"k-out":""}"><b>${brl(pc)}</b><span>pagou costura</span></div></div>
@@ -546,10 +672,12 @@ function fecharDia(){const t=today(),am=addD(t,1),vend=vendasEntre(t,t),rec=S.re
  <p class="hint">Faltou anotar alguma coisa de hoje? <button class="btn sm" data-a="fPedido">+ Venda</button> <button class="btn sm" data-a="fReceber">+ Recebi</button></p>
  <div class="grp">Amanhã, cobrar</div><div class="list">${cob.map(x=>`<div class="row s-open"><span class="t">${esc(x.c.nome)}</span><span class="v pend">${brl(x.v)}</span>${x.c.tel?`<a class="btn wa sm" href="${wa(x.c.tel,msgCobra(x.c,cliLang(x.c.id)))}" target="_blank" rel="noopener">Cobrar</a>`:""}</div>`).join("")||`<p class="empty">Ninguém para cobrar amanhã. 👏</p>`}</div>
  <button class="btn pri full" data-a="fechouDia" style="margin-top:14px">Fechei o dia ✅</button>`)}
+// Marca o dia como fechado e comemora a sequência.
 function fechouDia(){const t=today(),ym=t.slice(0,7);S.dias=S.dias||{};S.dias[t]=1;save();close();render();const n=seqDias(),vend=vendasEntre(t,t);
  const dias={};S.ped.filter(p=>p.status!=="Cancelado"&&p.data.startsWith(ym)&&p.data<t).forEach(p=>dias[p.data]=(dias[p.data]||0)+pedTotal(p));const rec=Math.max(0,...Object.values(dias));
  yay(vend>0&&vend>rec&&Object.keys(dias).length?"Melhor dia de vendas do mês! 🏆":"Dia fechado ✅",`🔥 ${n} dia${n>1?"s":""} seguido${n>1?"s":""}`)}
 /* primeira semana: uma missão pequena por dia, conferida pelos dados */
+// Primeira semana de uso: uma missão pequena por dia, conferida pelos próprios dados.
 function semana(){const t=today();if(!S.inicio){S.inicio=S.ped.length||S.rec.length||S.lotes.length?"antigo":t;if(!NUVEM)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
  if(S.inicio==="antigo")return null;const dia=diasEntre(S.inicio,t)+1;if(dia>14||dia<1)return null;
  const semAss=[...S.ped].reverse().find(p=>p.status!=="Cancelado"&&!p.ass),nd=Object.keys(S.dias||{}).length;
@@ -561,10 +689,12 @@ function semana(){const t=today();if(!S.inicio){S.inicio=S.ped.length||S.rec.len
   {k:"fecha",ok:nd>=1,t:"Feche o dia pela primeira vez",btn:`<button class="btn pri sm" data-a="fecharDia">Fechar</button>`},
   {k:"tres",ok:nd>=3,t:"Feche o dia 3 vezes",btn:`<button class="btn pri sm" data-a="fecharDia">Fechar</button>`}];
  return{dia,missoes:M,hoje:M.find(m=>!m.ok)||null,completa:M.every(m=>m.ok)}}
+// Desenha o cartão da missão da semana na tela inicial.
 function rSemana(){const el=$("#semana");if(!el)return;const w=NUVEM?null:semana();if(!w){el.innerHTML="";return}
  const dots=w.missoes.map(m=>m.ok?"✅":"⬜").join(" ");
  el.innerHTML=w.completa?`<div class="cardx" style="border-left:6px solid var(--in)"><b>Primeira semana completa 🏆</b><span>${dots}</span><span>Você montou o hábito de cuidar do negócio. Agora é só manter.</span></div>`
   :`<div class="cardx" style="border-left:6px solid var(--acc)"><small class="hint" style="font-weight:800">Primeira semana · Dia ${Math.min(w.dia,7)} de 7</small><div style="font-size:18px;letter-spacing:2px;margin:4px 0" aria-label="${w.missoes.filter(m=>m.ok).length} de 7 missões feitas">${dots}</div><div class="ganho"><div>Missão de hoje<small style="color:var(--ink);font-size:15px">${esc(w.hoje.t)}</small></div>${w.hoje.btn}</div></div>`}
+// Desenha o termômetro do negócio na tela inicial.
 function rSaude(){rSemana();const sa=saude();const C={ok:"var(--in)",amb:"var(--amb)",out:"var(--out)",sem:"var(--mute)"}[sa.cor];
  $("#saude").innerHTML=`<div class="sau" style="--c:${C}"><div class="luz" aria-label="${sa.nota===null?"sem nota ainda":`nota ${sa.nota} de 100`}">${sa.nota===null?"?":sa.nota}</div><div><b>${esc(sa.tit)}</b><span>${esc(sa.frase)}</span></div>${sa.fatores.length?`<details><summary>Por que essa nota?</summary>${sa.fatores.map(f=>`<div class="fat" style="--w:${Math.round(f.nota)}%;--c:${f.nota>=75?"var(--in)":f.nota>=50?"var(--amb)":"var(--out)"}"><span>${esc(f.nome)}</span><em>${Math.round(f.nota)}</em><i></i><small>${esc(f.txt)}</small></div>`).join("")}<p class="hint" style="margin:4px 0 0">Quanto mais você anota, mais certa fica a nota.</p></details>`:""}</div>`;
  const d=dadosApp(),nx=d.itens.find(i=>!i.ok);
@@ -572,6 +702,7 @@ function rSaude(){rSemana();const sa=saude();const C={ok:"var(--in)",amb:"var(--
  const n=seqDias(),fe=(S.dias||{})[today()];
  $("#dia").innerHTML=NUVEM?"":fe?`<div class="cardx dia ok"><div><b>✅ Dia fechado</b><span>🔥 ${n} dia${n>1?"s":""} seguido${n>1?"s":""} cuidando do negócio</span></div></div>`:`<div class="cardx dia"><div><b>Fechar o dia</b><span>${n?`🔥 ${n} dia${n>1?"s":""} seguido${n>1?"s":""} · feche hoje para não perder${(()=>{const o=addD(today(),-1);return!(S.dias||{})[o]&&new Date(o+"T12:00").getDay()!==0?" (ontem a folga da semana segurou a sequência)":""})()}`:"30 segundos: confira o dia e veja quem cobrar amanhã"}</span></div><button class="btn pri sm" data-a="fecharDia">Fechar</button></div>`}
 /* ================= início ================= */
+// ABAS. Tela inicial: herói com o principal número, próximo passo, alertas e gráfico de produção.
 function rInicio(){
  const h=new Date().getHours(),t=today(),ym=t.slice(0,7);
  $("#hello").innerHTML=`<div><h2>${h<12?"Bom dia":h<18?"Boa tarde":"Boa noite"}, ${esc(S.cfg.dono||"")}</h2><p>${new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}</p></div>`;
@@ -594,6 +725,7 @@ function rInicio(){
  const mx=Math.max(1,...rows.map(r=>r[1]));
  $("#mesBars").innerHTML=rows.map(([m,f])=>`<div class="brow"><span>${m}</span><i style="width:${Math.max(2,f/mx*100)}%"></i><b>${n1(f)}</b></div>`).join("")+`<p class="hint" style="margin:4px 0 0">Fardo equivalente: peças retiradas ÷ peças por fardo de cada modelo.</p>`;
 }
+// Lista do que precisa de atenção (cobranças vencidas, corte parado, estoque baixo…).
 function alertas(){
  const t=today(),a=[];
  S.cli.forEach(c=>{const s=saldoCli(c.id);if(s>0.01){const px=proxAcerto(c.id),vd=vencidoCli(c.id);if(px&&px<=t)a.push({p:1,k:"late",t:`Cobrar ${c.nome}: ${brl(vd||s)}`,s:`${vd?"Parcela vencida desde ":"Acerto era "}${fmtD(px)} · ${days(px,t)} dias${vd&&s>vd?` · saldo total ${brl(s)}`:""}`,btn:`<a class="btn wa sm" href="${wa(c.tel,msgCobra(c))}" target="_blank" rel="noopener">Cobrar</a>`})}});
@@ -606,6 +738,7 @@ function alertas(){
 }
 
 /* ================= costura ================= */
+// Aba Costura: costureiras, cortes abertos e quanto pagar.
 function rCostura(){
  const t=today();
  $("#cFil").innerHTML=[["todas","Todas"],["corte","Com corte"],["parada","Paradas"],["pagar","A pagar"]].map(([v,l])=>`<button class="chip${cF===v?" on":""}" data-a="cF" data-v="${v}">${l}</button>`).join("");
@@ -617,6 +750,7 @@ function rCostura(){
   const pill=i.ab.length?`<span class="pill p-open">${n0(i.rua)} na casa dela</span>`:`<span class="pill p-na">parada</span>`;
   return`<button class="row s-${st}" data-a="cos" data-v="${c.id}"><span class="t">${esc(c.nome)}</span><span class="v ${i.sal>0.5?"out":i.sal<-0.5?"in":""}">${i.sal>0.5?brl(i.sal):i.sal<-0.5?"adiant. "+brl(-i.sal):"em dia"}<small>${i.sal>0.5?"a pagar":"saldo"}</small></span><span class="s">${pill} ${i.ab.map(l=>`${mod(l.mod).curto} ${esc(l.cor||"")}`).join(", ")}</span></button>`}).join("")||`<p class="empty">Ninguém nesse filtro.</p>`;
 }
+// Janela de uma costureira: cortes, pagamentos e saldo.
 function cosSheet(id){
  const c=cos(id),sal=saldoC(id),ls=S.lotes.filter(l=>l.cid===id).sort((a,b)=>a.data<b.data?1:-1),ps=S.pagC.filter(p=>p.cid===id).sort((a,b)=>a.data<b.data?1:-1);
  const ab=ls.filter(lAberto),tot=ls.reduce((s,l)=>s+l.dev,0),ym=new Date().getFullYear()+"";
@@ -628,11 +762,14 @@ function cosSheet(id){
  <div class="grp">Cortes (${ls.length}) · ${n0(tot)} peças no total</div><div class="list">${ls.filter(l=>!lAberto(l)).slice(0,30).map(l=>lRow(l)).join("")}</div>
  <div class="grp">Pagamentos (${ps.length})</div><div class="list">${ps.slice(0,30).map(p=>`<button class="row s-ok" data-a="recPC" data-v="${p.id}"><span class="t">${fmtD(p.data)} · ${esc(p.forma)}</span><span class="v in">${brl(p.valor)}</span><span class="s">${esc(p.obs||"Toque para ver o recibo")}</span></button>`).join("")}</div>`);
 }
+// Linha de um corte na lista, com a cor da situação na lateral.
 const lRow=l=>{const ab=lAberto(l);return`<button class="row s-${ab?"open":"ok"}" data-a="lote" data-v="${l.id}"><span class="t">${esc(mod(l.mod).nome)}${l.cor?" · "+esc(l.cor):""}</span><span class="v">${ab?`${n0(l.dev)}/${n0(l.env)}`:n0(l.dev)}<small>${brl(lApagar(l))}</small></span><span class="s">${l.id} · ${fmtD(l.data)}${l.ret?" → "+fmtD(l.ret):""} · ${brl(l.preco)}/peça</span></button>`};
+// Janela de um corte: o que foi enviado, devolvido e pago, com ações.
 function loteSheet(id){const l=S.lotes.find(x=>x.id===id),ab=lAberto(l);
  open(head(`Corte ${l.id}`,esc(cos(l.cid).nome))+`<dl><dt>Modelo</dt><dd>${esc(mod(l.mod).nome)}${l.cor?" · "+esc(l.cor):""}</dd><dt>Enviado</dt><dd>${n0(l.env)} peças em ${fmtD(l.data)}</dd><dt>Voltou</dt><dd>${n0(l.dev)} peças${l.ret?" (última em "+fmtD(l.ret)+")":""}</dd><dt>Defeito</dt><dd>${n0(l.def||0)}</dd><dt>Na casa dela</dt><dd>${n0(lNaRua(l))}</dd><dt>Costura</dt><dd>${brl(l.preco)} por peça${l.aj?` · ajuste ${brl(l.aj)}`:""}</dd><dt>A pagar</dt><dd>${brl(lApagar(l))}</dd>${l.obs?`<dt>Obs.</dt><dd>${esc(l.obs)}</dd>`:""}</dl>${reciboBox("lote",l.id)}
  <div class="wrap">${assBtn("lote",l.id,l.ass)}${ab?`<button class="btn pri" data-a="fRetirar" data-v="${l.id}">Retirar peças</button><button class="btn" data-a="fechar" data-v="${l.id}">Encerrar (não volta mais nada)</button>`:""}<button class="btn" data-a="cpImg">Copiar imagem</button><button class="btn" data-a="rShare">Compartilhar imagem</button><button class="btn" data-a="fLote" data-v="${l.id}">Corrigir</button><button class="btn del" data-a="delLote" data-v="${l.id}">Apagar</button></div>`);drawInto("lote",l.id)}
 
+// Formulário "Enviar corte" para uma costureira (já mostra os insumos que vão ser gastos).
 function fEnviar(cid){const m=S.modelos[1]||S.modelos[0];
  open(head("Enviar corte","Registre o corte que você deixou com a costureira.")+`<form id="fE">
  <label>Costureira</label><select name="cid">${opts(S.cost.filter(c=>c.ativa),cid,c=>[c.id,c.nome])}</select>
@@ -646,6 +783,7 @@ function fEnviar(cid){const m=S.modelos[1]||S.modelos[0];
  f.preco.oninput=()=>{f.preco.dataset.t=1;up()};f.cid.onchange=f.mod.onchange=()=>{delete f.preco.dataset.t;up()};f.env.oninput=up;up();
  f.onsubmit=e=>{e.preventDefault();snap();const l={id:nid(S.lotes,"L"),data:f.data.value,cid:f.cid.value,mod:f.mod.value,cor:f.cor.value.trim(),env:+f.env.value,dev:0,def:0,preco:+f.preco.value,aj:0,ret:"",obs:""};S.lotes.push(l);insBaixa(l);S.demo=false;save();render();loteSheet(l.id);yay("Corte enviado ✂",`${n0(l.env)} peças com ${cos(l.cid).nome.split(" ")[0]} · peça para ela assinar`)};
 }
+// Formulário "Retirar peças" de um corte: entra no estoque e gera o valor a pagar.
 function fRetirar(lid){const abs=S.lotes.filter(lAberto);if(!abs.length){toast("Ninguém está com corte aberto");return}
  open(head("Retirar peças","Conte o que voltou pronto. O resto continua com ela.")+`<form id="fR">
  <label>Corte</label><select name="lid">${opts(abs,lid||abs[0].id,l=>[l.id,`${cos(l.cid).nome} · ${mod(l.mod).curto} ${l.cor||""} · faltam ${n0(lNaRua(l))}`])}</select>
@@ -658,6 +796,7 @@ function fRetirar(lid){const abs=S.lotes.filter(lAberto);if(!abs.length){toast("
  f.onsubmit=e=>{e.preventDefault();snap();const l=S.lotes.find(x=>x.id===f.lid.value),q=+f.q.value||0,d=+f.def.value||0;l.dev+=q;l.def=(l.def||0)+d;l.ret=f.data.value;if(f.fim.checked&&lAberto(l)){l.obs=(l.obs?l.obs+" · ":"")+`Encerrado com ${n0(lNaRua(l))} faltando`;l.fech=true}
   if(q)S.mov.push({data:f.data.value,k:`S|${l.mod}|${normCor(l.cor)}`,q,op:"Retirada",ref:l.id});S.demo=false;commit("",["Peças retiradas",`${n0(q)} ${mod(l.mod).curto} no estoque · a pagar ${brl(q*l.preco)}`])};
 }
+// Formulário de pagamento à costureira.
 function fPagarC(cid){const c0=cid||(S.cost.find(c=>saldoC(c.id)>0.5)||S.cost[0]).id;
  open(head("Pagar costureira")+`<form id="fP"><label>Costureira</label><select name="cid">${opts(S.cost,c0,c=>[c.id,`${c.nome} · ${saldoC(c.id)>0.5?"deve "+brl(saldoC(c.id)):"em dia"}`])}</select>
  <div class="two"><div><label>Valor (R$)</label><input name="v" type="number" step="0.01" inputmode="decimal" required></div><div><label>Forma</label><select name="forma"><option>Pix</option><option>Dinheiro</option><option>Transferência</option></select></div></div>
@@ -666,6 +805,7 @@ function fPagarC(cid){const c0=cid||(S.cost.find(c=>saldoC(c.id)>0.5)||S.cost[0]
  const f=$("#fP"),up=()=>{const s=saldoC(f.cid.value);f.v.value=s>0?s.toFixed(2):""};f.cid.onchange=up;up();
  f.onsubmit=e=>{e.preventDefault();snap();const p={id:nid(S.pagC,"PC"),data:f.data.value,cid:f.cid.value,forma:f.forma.value,valor:+f.v.value,obs:f.obs.value.trim()};S.pagC.push(p);S.demo=false;save();render();recPC(p.id,true)};
 }
+// Recibo do pagamento à costureira (texto e assinatura).
 function recPC(id,novo){const p=S.pagC.find(x=>x.id===id),c=cos(p.cid);
  const ls=S.lotes.filter(l=>l.cid===p.cid&&l.ret&&l.ret<=p.data).sort((a,b)=>a.ret<b.ret?1:-1).slice(0,3);
  const txt=`*Recibo de costura · ${S.cfg.empresa}*\n${c.nome}\nValor: ${brl(p.valor)} (${p.forma})\nData: ${fmtD(p.data)}\nSaldo depois deste pagamento: ${brl(Math.max(0,saldoC(p.cid)))}\n${p.obs?"Obs.: "+p.obs:""}${assTxt(p.ass)}`;
@@ -673,13 +813,19 @@ function recPC(id,novo){const p=S.pagC.find(x=>x.id===id),c=cos(p.cid);
  `<div class="wrap">${assBtn("pagC",p.id,p.ass,novo)}${c.tel?`<a class="btn wa" data-a="waImg" href="${wa(c.tel,txt)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>`:""}<button class="btn" data-a="cpImg">Copiar imagem</button><button class="btn" data-a="rShare">Compartilhar imagem</button><button class="btn" data-a="copy" data-v="${esc(txt)}">Copiar texto</button>${novo?`<button class="btn" data-a="undoClose">Desfazer</button>`:`<button class="btn del" data-a="delPC" data-v="${p.id}">Apagar</button>`}</div>`);drawInto("pagC",p.id);
  if(novo)yay("Pago ✓",`${brl(p.valor)} para ${c.nome.split(" ")[0]}`);
 }
+// Linha "Assinado por … em … · cód." para o recibo em texto.
 const assTxt=a=>a?`\n✍ Assinado por ${a.nome} em ${fmtDH(a.quando)} · cód. ${a.cod}`:"";
+// Data e hora na língua do cliente.
 const fmtDHL=(iso,lang)=>{const d=new Date(iso),z=n=>String(n).padStart(2,"0");return lang==="pt"?fmtDH(iso):fmtDL(`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`,lang)+" "+z(d.getHours())+":"+z(d.getMinutes())};
+// Data e hora no padrão brasileiro.
 const fmtDH=iso=>{const d=new Date(iso);return d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
+// Botão de pedir assinatura (ou apagar a que já existe).
 const assBtn=(k,id,a,novo)=>a?`<button class="btn" data-a="assDel" data-v="${k}|${id}">Apagar assinatura</button>`:`<button class="btn ${novo?"pri":"dark"}" data-a="assinar" data-v="${k}|${id}">✍ Assinar aqui</button>`;
+// Recibo em HTML para a tela (título, valor, linhas e assinatura).
 const recibo=(tit,val,linhas,id,ass)=>`<div class="rec"><div class="rh"><div><small>${esc(tit)}</small><b>${esc(val)}</b></div><div style="text-align:right;font:800 13px Inter,system-ui,sans-serif">${esc(S.cfg.empresa)}</div></div><div class="rb"><table>${linhas.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</table>${ass?`<div class="sig">${ass.img?`<img src="${ass.img}" alt="Assinatura de ${esc(ass.nome)}">`:""}<b>${esc(ass.nome)}</b><small>${esc(ass.frase)}</small><small>Assinado em ${fmtDH(ass.quando)} · código ${esc(ass.cod)}</small></div>`:""}</div><div class="rf"><span>${esc(id)}</span><span>feito no LOTEO</span></div></div>`;
 
 /* ================= estoque ================= */
+// Aba Estoque: peças soltas, pacotes e fardos, com filtro.
 function rEstoque(){
  const e=estq();let s=0,p=0,f=0,pecas=0;Object.entries(e).forEach(([k,q])=>{if(k[0]==="S")s+=q;else if(k[0]==="P")p+=q;else f+=q;pecas+=keyPecas(k,q)});
  $("#eS").textContent=n0(s);$("#eP").textContent=n0(p);$("#eF").textContent=n0(f);$("#eTot").textContent=`Ao todo, ${n0(pecas)} ${S.cfg.un}s guardados · ${n0(S.lotes.filter(lAberto).reduce((a,l)=>a+lNaRua(l),0))} ainda com as costureiras.`;
@@ -691,6 +837,7 @@ function rEstoque(){
  const byMod={};ks.forEach(([k,q])=>{const p=k.split("|"),m=p[0]==="S"?p[1]:((p[0]==="F"?fardo(p[1]):tipo(p[1]))||{}).mod;(byMod[m]=byMod[m]||[]).push([k,q])});
  $("#eList").innerHTML=ks.length?Object.entries(byMod).map(([m,rs])=>`<div class="grp">${esc(mod(m).nome)}</div><div class="list">${rs.map(([k,q])=>`<button class="row s-${q<0?"late":"acc"}" data-a="fContar" data-v="${esc(k)}"><span class="t">${esc(k[0]==="S"?k.split("|")[2]:k[0]==="F"?(fardo(k.split("|")[1])||{nome:k}).nome:(tipo(k.split("|")[1])||{nome:k}).nome)}</span><span class="v ${q<0?"out":""}">${n0(q)}<small>${n0(keyPecas(k,q))} peças</small></span><span class="s">${k[0]==="F"?(fardo(k.split("|")[1])?"cada fardo: "+fdDesc(fardo(k.split("|")[1])):""):k[0]==="P"?(tipo(k.split("|")[1])?Object.entries(tipo(k.split("|")[1]).comp).map(([c,n])=>n+" "+c.toLowerCase()).join(" + ")+" por pacote":""):"prontas, sem embalar"}</span></button>`).join("")}</div>`).join(""):`<p class="empty">Nada aqui. ${eF==="S"?"Peças entram quando você retira das costureiras.":eF==="P"?"Embale peças soltas em pacotes.":"Feche pacotes em fardos."}</p>`;
 }
+// Formulário "Embalar": transforma peças soltas em pacotes.
 function fEmbalar(){const e=estq();
  open(head("Embalar pacotes","Tira peças soltas e transforma em pacotes.")+`<form id="fEm"><label>Tipo de pacote</label><select name="cod">${opts(S.tipos.filter(t=>t.ativo),"",t=>[t.cod,`${mod(t.mod).curto} · ${t.nome} (${Object.entries(t.comp).map(([c,q])=>q+" "+c.toLowerCase()).join(" + ")})`])}</select>
  <label>Quantos pacotes</label><input name="q" type="number" inputmode="numeric" min="1" required><label>Data</label><input name="data" type="date" value="${today()}"><div class="calc" id="emC"></div><div class="err" id="emE"></div><button class="btn pri full" type="submit">Embalar</button></form>`);
@@ -700,6 +847,7 @@ function fEmbalar(){const e=estq();
  const up=()=>{const p=plan();$("#emC").innerHTML=p.q?`Usa ${p.out.map(([k,u])=>`<b>${n0(u)}</b> ${esc(k.split("|")[2].toLowerCase())}`).join(", ")||"nada"} → <b>${n0(p.q)}</b> pacotes (${n0(p.q*porPac(p.t))} peças)`:"";$("#emE").textContent=p.falta>0?`Faltam ${n0(p.falta)} peças soltas de ${mod(p.t.mod).curto}. Retire das costureiras ou faça uma contagem.`:""};f.oninput=up;up();
  f.onsubmit=ev=>{ev.preventDefault();const p=plan();if(p.falta>0){up();return}snap();const ag={};p.out.forEach(([k,u])=>ag[k]=(ag[k]||0)+u);Object.entries(ag).forEach(([k,u])=>S.mov.push({data:f.data.value,k,q:-u,op:"Embalagem",ref:p.t.cod}));S.mov.push({data:f.data.value,k:"P|"+p.t.cod,q:p.q,op:"Embalagem",ref:""});S.demo=false;commit("",["Embalado 📦",`${n0(p.q)} pacotes ${p.t.cod}`])};
 }
+// Formulário "Fechar/abrir fardo": transforma pacotes em fardo e vice-versa.
 function fFardo(){const e=estq();
  open(head("Fechar ou abrir fardo","Todo fardo tem 40 pacotes. A mistura de cores segue o tipo.")+`<form id="fFa"><label>Tipo de fardo</label><select name="cod">${opts(S.fardos.filter(f=>f.ativo),"",f=>[f.cod,`${mod(f.mod).curto} · ${f.nome} — tem ${n0(e["F|"+f.cod]||0)}`])}</select>
  <div class="two"><div><label>Quantos fardos</label><input name="q" type="number" inputmode="numeric" min="1" value="1" required></div><div><label>O que fazer</label><select name="op"><option value="F">Fechar (pacotes → fardo)</option><option value="A">Abrir (fardo → pacotes)</option></select></div></div>
@@ -708,6 +856,7 @@ function fFardo(){const e=estq();
   const falta=fe?Object.entries(fd.comp).filter(([c,n])=>(e["P|"+c]||0)<n*q).map(([c,n])=>`${n0(n*q)} ${keyName("P|"+c).replace("Pacote ","")} (tem ${n0(e["P|"+c]||0)})`):[];$("#faE").textContent=fe&&falta.length?"Falta pacote: "+falta.join(", ")+". Embale antes.":!fe&&(e["F|"+fd.cod]||0)<q?`Só tem ${n0(e["F|"+fd.cod]||0)} fardo(s) desse tipo.`:""};f.oninput=up;up();
  f.onsubmit=ev=>{ev.preventDefault();up();if($("#faE").textContent)return;snap();const fd=fardo(f.cod.value),q=+f.q.value,s=f.op.value==="F"?1:-1,op=s>0?"Fechar fardo":"Abrir fardo";Object.entries(fd.comp).forEach(([c,n])=>S.mov.push({data:f.data.value,k:"P|"+c,q:-s*n*q,op,ref:fd.cod}));S.mov.push({data:f.data.value,k:"F|"+fd.cod,q:s*q,op,ref:""});S.demo=false;commit("",[s>0?"Fardo fechado 🧱":"Fardo aberto",`${q} × ${mod(fd.mod).curto} ${fd.nome}`])};
 }
+// Formulário de contagem do estoque: acerta o saldo com o que foi contado.
 function fContar(k){const e=estq();const keys=[...new Set([...Object.keys(e),...S.tipos.filter(t=>t.ativo).map(t=>"P|"+t.cod),...S.fardos.filter(f=>f.ativo).map(f=>"F|"+f.cod)])].sort();
  open(head("Contagem","Contou e deu diferente? Digite o número certo. O app lança o acerto.")+`<form id="fC"><label>Item</label><select name="k">${opts(keys,k||keys[0],x=>[x,`${x[0]==="S"?"Solto · ":""}${keyName(x)} (hoje ${n0(e[x]||0)})`])}</select>
  <label>Quantidade contada</label><input name="q" type="number" inputmode="numeric" required><label>Obs.</label><input name="obs" placeholder="Ex.: contagem de fim de mês"><button class="btn pri full" type="submit" style="margin-top:14px">Salvar contagem</button></form>
@@ -716,6 +865,7 @@ function fContar(k){const e=estq();const keys=[...new Set([...Object.keys(e),...
 }
 
 /* ================= vendas ================= */
+// Aba Vendas: clientes com saldo, pedidos e recebimentos.
 function rVendas(){
  const t=today(),ym=t.slice(0,7);
  $("#vMes").textContent=brl0(S.ped.filter(p=>p.data.startsWith(ym)&&p.status!=="Cancelado").reduce((s,p)=>s+pedTotal(p),0));
@@ -735,18 +885,30 @@ function rVendas(){
  if(vF==="receb")h=S.rec.filter(r=>mt(cliente(r.cli))).sort((a,b)=>a.data<b.data?1:-1).map(r=>`<button class="row s-ok" data-a="recR" data-v="${r.id}"><span class="t">${esc(cliente(r.cli).nome)}</span><span class="v in">${brl(r.valor)}</span><span class="s">${fmtD(r.data)} · ${esc(r.forma)}${r.prox?" · próximo acerto "+fmtD(r.prox):""}</span></button>`).join("");
  $("#vList").innerHTML=h;
 }
+// MENSAGENS PARA O CLIENTE. Texto de cobrança (com o valor vencido ou a próxima parcela), na língua do cliente.
 const msgCobra=(c,lang="pt")=>{const vd=vencidoCli(c.id),q=parcCli(c.id).find(q=>q.resta>0);return tr(lang,"m:cob",{n:c.nome.split(" ")[0],emp:S.cfg.empresa,corpo:vd?tr(lang,"m:cobVenc",{v:brl(vd),d:fmtDL(q.combinado||q.venc,lang)}):tr(lang,"m:cobProx",{v:brl(q?q.resta:saldoCli(c.id)),d:fmtDL(q?q.venc:today(),lang)}),pix:S.cfg.pix?tr(lang,"m:pix",{pix:S.cfg.pix}):""})};
+// Texto de oferta para um cliente que não compra há um tempo.
 const msgOferta=(c,lang="pt")=>tr(lang,"m:ofe",{n:c.nome.split(" ")[0]});
+// Linha de assinatura na língua do cliente.
 const assTxtL=(a,lang="pt")=>a?tr(lang,"m:ass",{n:a.nome,r:a.recebeu?tr(lang,"m:recebeu",{r:a.recebeu}):"",q:fmtDHL(a.quando,lang),c:a.cod}):"";
 /* como o pedido vai ser pago: agora (tudo na entrega), parte (entrada + resto), depois (uma conta, com ou sem data), parc (parcelado) */
+// Como o pedido foi pago: agora (tudo na entrega), parte (entrada + resto) ou depois/parcelado; devolve entrada e parcelas restantes.
 const pedPag=p=>{const pa=p.parc&&p.parc.length?p.parc:[{venc:addD(p.data,S.cfg.prazoPag),valor:pedTotal(p)}],fora=p.pag==="depois"||p.pag==="parc",ent=fora?[]:pa.filter(q=>q.venc===p.data&&!q.acomb),rs=pa.filter(q=>!ent.includes(q)),e=ent.reduce((s,q)=>s+q.valor,0);return{modo:p.pag||(!rs.length?"agora":e>0?"parte":rs.length===1?"depois":"parc"),e,rs}};
+// Monta as linhas das parcelas restantes (uma frase se for uma só; uma por parcela se forem várias).
 const pagResto=(rs,lang,um,varios)=>rs.length===1?[rs[0].acomb?um.comb(rs[0]):um.ate(rs[0])]:rs.map((q,i)=>varios(q,i));
+// Parte da mensagem do pedido que explica o pagamento.
 const pagMsg=(p,lang="pt")=>{const{modo,e,rs}=pedPag(p),L=[];if(modo==="agora")return tr(lang,"m:pAgora");if(e>0)L.push(tr(lang,"m:pEntrada",{v:brl(e)}));return L.concat(pagResto(rs,lang,{comb:q=>tr(lang,"m:pComb",{v:brl(q.valor)}),ate:q=>tr(lang,"m:pAte",{d:fmtDL(q.venc,lang),v:brl(q.valor)})},(q,i)=>tr(lang,"m:pParc",{n:i+1,d:fmtDL(q.venc,lang),v:brl(q.valor)}))).join("\n")};
+// Frase curta do pagamento para o recibo.
 const pagFrase=(p,lang="pt")=>{const{modo,e,rs}=pedPag(p);if(modo==="agora")return tr(lang,"ped:pAgora");if(e>0)return tr(lang,"ped:pParte",{v:brl(e),n:rs.length});return rs.length===1?(rs[0].acomb?tr(lang,"ped:pComb"):tr(lang,"ped:pAte",{d:fmtDL(rs[0].venc,lang)})):tr(lang,"ped:parc",{n:rs.length})};
+// Linhas do pagamento na grade do recibo (entrada, parcelas e datas).
 const pagItens=(p,lang="pt")=>{const{modo,e,rs}=pedPag(p);if(modo==="agora")return[[tr(lang,"it:pago"),brl(pedTotal(p)),""]];return(e>0?[[tr(lang,"it:entrada"),brl(e),""]]:[]).concat(pagResto(rs,lang,{comb:q=>[tr(lang,"it:comb"),brl(q.valor),""],ate:q=>[tr(lang,"it:ate",{d:fmtDL(q.venc,lang)}),brl(q.valor),""]},(q,i)=>[tr(lang,"parcela",{n:i+1,d:fmtDL(q.venc,lang)}),brl(q.valor),""]))};
+// Frase do pagamento ao lado da assinatura do cliente.
 const pagAss=(p,lang="pt")=>{const{modo,rs}=pedPag(p);if(modo==="agora")return tr(lang,"a:pAgora");if(rs.length===1)return rs[0].acomb?tr(lang,"a:pComb"):tr(lang,"a:pAte",{d:fmtDcL(rs[0].venc,lang)});return tr(lang,"a:pedParc",{n:rs.length,lista:rs.map(q=>fmtDcL(q.venc,lang)+" "+brl(q.valor)).join(", ")})};
+// Mensagem completa do pedido para o cliente (itens, total e pagamento), na língua dele.
 const msgPed=(p,lang="pt")=>{const c=cliente(p.cli);return tr(lang,"m:ped",{id:p.id,emp:S.cfg.empresa,nome:c.nome,data:fmtDL(p.data,lang),itens:p.itens.map(i=>tr(lang,"m:it",{n:itNomeL(i,lang),v:brl(itPac(i)*i.preco)})+(i.un==="F"&&fardo(i.cod)?"\n   "+fdDescL(fardo(i.cod),i.qtd,lang):"")).join("\n"),total:brl(pedTotal(p)),pag:pagMsg(p,lang),saldo:brl(saldoCli(c.id))})+assTxtL(p.ass,lang)};
+// Mensagem de pagamento recebido para o cliente, com o saldo que ainda falta.
 const msgRec=(r,lang="pt")=>{const c=cliente(r.cli),s=saldoCli(r.cli);return tr(lang,"m:rec",{emp:S.cfg.empresa,nome:c.nome,valor:brl(r.valor),forma:formaL(r.forma,lang),data:fmtDL(r.data,lang),saldo:s>0.01?brl(s):tr(lang,"m:quitado"),prox:r.prox&&s>0.01?tr(lang,"m:prox",{d:fmtDL(r.prox,lang)}):"",ass:assTxtL(r.ass,lang)})};
+// Janela de um cliente: saldo, parcelas, pedidos, pagamentos e botões de cobrar.
 function cliSheet(id){const c=cliente(id),lg=cliLang(id),s=saldoCli(id),px=proxAcerto(id),ps=S.ped.filter(p=>p.cli===id).sort((a,b)=>a.data<b.data?1:-1),rs=S.rec.filter(r=>r.cli===id).sort((a,b)=>a.data<b.data?1:-1);
  open(head(c.nome,esc([c.ponto,c.local].filter(Boolean).join(" · ")))+`<div class="kpis" style="margin:10px 0"><div class="kpi ${s>0.01?"k-open":"k-in"}"><b>${brl0(s)}</b><span>${s>0.01?"deve":"em dia"}</span></div><div class="kpi"><b>${px&&s>0.01?fmtDc(px):"—"}</b><span>próximo acerto</span></div><div class="kpi ${notaPag(id)===null?"":notaPag(id)>=80?"k-in":notaPag(id)>=50?"k-open":"k-out"}"><b>${notaPag(id)===null?"novo":notaPag(id)+"%"}</b><span>paga em dia</span></div></div>
  ${c.limite?`<p class="hint">Limite de fiado: ${brl(c.limite)} · usando ${brl(Math.max(0,s))}${s>c.limite?' · <b style="color:var(--out)">acima do limite</b>':""}</p>`:""}
@@ -755,32 +917,49 @@ function cliSheet(id){const c=cliente(id),lg=cliLang(id),s=saldoCli(id),px=proxA
  ${parcCli(id).some(q=>q.resta>0)?`<div class="grp">Parcelas em aberto</div><div class="list">${parcCli(id).filter(q=>q.resta>0).map(q=>{const v=q.combinado||q.venc,late=v<today();return`<div class="row s-${late?"late":"open"}"><span class="t">${q.ped} · ${q.n}/${q.de}</span><span class="v ${late?"out":"pend"}">${brl(q.resta)}<small>${late?"venceu ":"vence "}${fmtD(v)}</small></span></div>`}).join("")}</div>`:""}
  <div class="grp">Pedidos</div><div class="list">${ps.map(p=>`<button class="row s-ok" data-a="ped" data-v="${p.id}"><span class="t">${p.id} · ${fmtD(p.data)}</span><span class="v">${brl(pedTotal(p))}</span><span class="s">${p.itens.map(itNome).join(", ")}</span></button>`).join("")||`<p class="empty">Nenhum.</p>`}</div>
  <div class="grp">Recebimentos</div><div class="list">${rs.map(r=>`<button class="row s-ok" data-a="recR" data-v="${r.id}"><span class="t">${fmtD(r.data)} · ${esc(r.forma)}</span><span class="v in">${brl(r.valor)}</span></button>`).join("")||`<p class="empty">Nenhum.</p>`}</div>`)}
+// Formulário de cadastro/edição de cliente.
 function fCli(id){const c=id?cliente(id):{nome:"",tel:"",local:"25 de Março",ponto:"",obs:"",limite:0};
  open(head(id?"Editar cliente":"Novo cliente")+`<form id="fCl"><label>Nome</label><input name="nome" value="${esc(c.nome)}" required><label>WhatsApp</label><input name="tel" inputmode="tel" value="${esc(c.tel)}" placeholder="11 9xxxx-xxxx">
  <div class="two"><div><label>Região</label><input name="local" list="locs" value="${esc(c.local)}"></div><div><label>Shopping / box</label><input name="ponto" value="${esc(c.ponto)}"></div></div><datalist id="locs"><option value="25 de Março"><option value="Brás"><option value="Bom Retiro"><option value="Outro"></datalist>
  <label>Limite de fiado (R$, 0 = sem limite)</label><input name="limite" type="number" step="50" inputmode="decimal" value="${c.limite||0}"><label>Obs.</label><input name="obs" value="${esc(c.obs)}"><button class="btn pri full" type="submit" style="margin-top:14px">Salvar</button></form>`);
  const f=$("#fCl");f.onsubmit=e=>{e.preventDefault();snap();const d={nome:f.nome.value.trim(),tel:f.tel.value.trim(),local:f.local.value.trim(),ponto:f.ponto.value.trim(),obs:f.obs.value.trim(),limite:+f.limite.value||0};if(id)Object.assign(c,d);else S.cli.push({id:nid(S.cli,"C"),...d});S.demo=false;commit("Cliente salvo")}}
 
+// IMPORTAR CONTATOS. Texto sem acento e em minúsculas para comparar.
 const normC=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+// Telefone brasileiro sem o 55 do começo.
 function brTel(s){let d=digits(s);if((d.length===13||d.length===12)&&d.startsWith("55"))d=d.slice(2);return d}
+// O contato do celular é cliente? (nome começa com "C " ou tem a palavra cliente).
 function isCliName(n){n=String(n||"").trim();if(!n)return false;const first=n.split(/[\s._\-]+/)[0]||"";return first.toUpperCase()==="C"||normC(n).includes("cliente")}
+// Tira o "C " e a palavra cliente do nome do contato.
 function cleanCliName(n){let x=String(n||"").replace(/^\s*c\b[\s._\-]+/i,"");x=x.replace(/clientes?/ig,"").replace(/\s{2,}/g," ").trim();return x||String(n||"").trim()}
+// Lê um arquivo de contatos (.vcf) exportado do celular e devolve nome e telefones.
 function parseVcf(txt){txt=String(txt||"").replace(/\r\n/g,"\n").replace(/\n[ \t]/g,"");const cards=txt.split(/BEGIN:VCARD/i).slice(1);const out=[];cards.forEach(c=>{let fn="",nName="",tels=[];c.split("\n").forEach(l=>{const m=l.match(/^(FN|N|TEL)([^:]*):(.*)$/i);if(!m)return;const key=m[1].toUpperCase(),val=(m[3]||"").trim();if(key==="FN"&&val)fn=val;else if(key==="N"&&val){const p=val.split(";").map(s=>s.trim());nName=[p[1],p[0]].filter(Boolean).join(" ").trim()||val.replace(/;/g," ").trim()}else if(key==="TEL"&&val)tels.push(val)});const name=fn||nName;if(!name)return;out.push({raw:name,tel:(tels[0]||"")})});const seen={};return out.filter(c=>isCliName(c.raw)).map(c=>({nome:cleanCliName(c.raw),tel:brTel(c.tel),raw:c.raw.trim()})).filter(c=>{const k=(c.tel||c.nome);if(seen[k])return false;seen[k]=1;return true})}
+// Tela "Importar contatos".
 function impCont(){open(head("Importar contatos","Traga seus clientes do celular")+`<p class="hint">Trago só os contatos marcados como cliente: nome começando com <b>C</b> sozinho (ex.: “C Luiz”) ou com a palavra <b>cliente</b>. O arquivo é lido aqui no aparelho e <b>não sai dele</b>.</p><details style="margin:8px 0"><summary class="hint" style="cursor:pointer">Como pegar o arquivo no iPhone</summary><p class="hint">No app <b>Contatos</b>: abra um contato → <b>Compartilhar contato</b> → <b>Salvar em Arquivos</b>. Para vários de uma vez, use <b>iCloud.com → Contatos</b>, selecione tudo e <b>Exportar vCard</b>. O arquivo termina em <b>.vcf</b>.</p></details><label>Arquivo de contatos (.vcf)</label><input id="vcf" type="file" accept=".vcf,text/vcard,text/x-vcard" style="width:100%"><div id="vcfPrev"></div>`);const inp=$("#vcf");inp.onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{window.__cont=parseVcf(r.result);renderCont()}catch(err){$("#vcfPrev").innerHTML=`<p class="empty">Não consegui ler esse arquivo. Confira se é um .vcf de contatos.</p>`}};r.readAsText(f)}}
+// Mostra os contatos lidos, marcando quem já está cadastrado.
 function renderCont(){const cs=window.__cont||[];const ex=new Set(S.cli.map(c=>digits(c.tel)).filter(Boolean));const el=$("#vcfPrev");if(!el)return;if(!cs.length){el.innerHTML=`<p class="empty">Nenhum contato de cliente encontrado (procurei por “C” sozinho no começo ou “cliente” no nome).</p>`;return}el.innerHTML=`<div class="grp">${cs.length} contato(s) de cliente</div><div class="list">`+cs.map((c,i)=>{const dup=c.tel&&ex.has(c.tel);return`<label class="row s-${dup?"late":"ok"}" style="cursor:pointer;align-items:center"><input type="checkbox" data-i="${i}" ${dup?"":"checked"} style="width:auto;margin-right:10px;flex:0 0 auto"><span class="t">${esc(c.nome)}</span><span class="s">${c.tel?esc(c.tel):"sem número"}${dup?" · já cadastrado":""}</span></label>`}).join("")+`</div><div class="wrap"><button class="btn pri" data-a="impAdd">Adicionar selecionados</button></div>`}
+// Cadastra os contatos marcados como clientes.
 function impAdd(){const cs=window.__cont||[];const sel=[...document.querySelectorAll("#vcfPrev input[type=checkbox]:checked")].map(x=>cs[+x.dataset.i]).filter(Boolean);if(!sel.length){toast("Marque ao menos um contato");return}snap();let n=0;sel.forEach(c=>{S.cli.push({id:nid(S.cli,"C"),nome:c.nome,tel:c.tel,local:"25 de Março",ponto:"",obs:"importado do celular",limite:0});n++});S.demo=false;window.__cont=null;commit(n+" cliente(s) importado(s)")}
 
+// PAGAMENTO DO PEDIDO. Campos do formulário de como o cliente vai pagar.
 const pagHTML=()=>` <label>Como vai pagar</label><select name="modo"><option value="depois">Só entrega · recebe depois</option><option value="agora">Pagou tudo na hora</option><option value="parte">Pagou uma parte · o resto depois</option><option value="parc">Parcelado</option></select>
  <div id="pgNa"><div class="two"><div id="pgVal"><label>Quanto pagou agora (R$)</label><input name="pago" type="number" step="0.01" inputmode="decimal" value="0"></div><div><label>Forma</label><select name="forma"><option>Dinheiro</option><option>Pix</option><option>Cartão</option></select></div></div><label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" name="rep" style="width:22px;min-height:22px"> O que pagou na hora foi direto para ${esc(S.cfg.socio)}</label></div>
  <div id="pgPa"><div class="lbl" style="margin-top:14px" id="pgPaL">Parcelar em</div><div class="two"><div><select name="np">${[1,2,3,4,5,6,8,10].map(n=>`<option value="${n}">${n}x</option>`).join("")}</select></div><div><select name="cada"><option value="7">toda semana</option><option value="14">a cada 15 dias</option><option value="30">todo mês</option></select></div></div></div>
  <div id="pgDt"><label id="pgDtL">Vai pagar até</label><input name="prox" type="date"><label id="pgSem" style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" name="semData" style="width:22px;min-height:22px"> Ainda não combinou a data</label></div><div id="pePar" class="hint"></div>`;
+// Mostra ou esconde um bloco da tela.
 const shw=(sel,on)=>{const e=$(sel);if(e)e.style.display=on?"":"none"};
+// Quanto foi pago na hora, conforme a opção escolhida.
 const pagoF=(f,tot)=>f.modo.value==="agora"?tot:f.modo.value==="parte"?Math.min(+f.pago.value||0,tot):0;
+// Mostra só os campos que fazem sentido para a forma de pagamento escolhida.
 const pagVis=f=>{const m=f.modo.value;shw("#pgNa",m==="agora"||m==="parte");shw("#pgVal",m==="parte");shw("#pgPa",m==="parte"||m==="parc");shw("#pgDt",m!=="agora");shw("#pgSem",m==="depois");$("#pgDtL").textContent=m==="depois"?"Vai pagar até":"1ª parcela vence em";$("#pgPaL").textContent=m==="parte"?"O resto, parcelar em":"Parcelar em";f.prox.disabled=m==="depois"&&f.semData.checked};
+// Prévia das parcelas enquanto a pessoa preenche.
 const pagPrev=(f,tot)=>{const pg=pagoF(f,tot),rest=Math.max(0,tot-pg),np=f.modo.value==="depois"?1:+f.np.value||1,pv=Math.round(rest/np*100)/100;$("#pePar").innerHTML=f.modo.value==="depois"&&f.semData.checked?"Fica em aberto até vocês combinarem a data.":rest>0?Array.from({length:np},(_,i)=>`${i+1}ª ${fmtDc(addD(f.prox.value||today(),i*(+f.cada.value)))} · ${brl(i===np-1?rest-pv*(np-1):pv)}`).join(" · "):""};
 /* grava em p.pag/p.parc o jeito de pagar escolhido no formulário; devolve quanto foi pago na hora */
+// Grava no pedido a forma de pagar e as parcelas escolhidas; devolve quanto foi pago na hora.
 const pagMonta=(f,p)=>{const tot=pedTotal(p),m=f.modo.value,sem=m==="depois"&&f.semData.checked,pg=pagoF(f,tot),rest=tot-pg,np=m==="depois"?1:+f.np.value||1,pv=Math.round(rest/np*100)/100,base=sem||!f.prox.value?addD(p.data,S.cfg.prazoPag):f.prox.value;p.pag=m;p.parc=[];if(pg>0)p.parc.push({venc:p.data,valor:pg});if(rest>0.009)for(let i=0;i<np;i++){const q={venc:addD(base,i*(+f.cada.value)),valor:i===np-1?Math.round((rest-pv*(np-1))*100)/100:pv};if(sem)q.acomb=true;p.parc.push(q)}return pg};
+// Registra a entrada paga na hora como recebimento (e o repasse, se marcado).
 const pagEntrada=(f,p,pg)=>{if(pg<=0)return;S.rec.push({id:nid(S.rec,"R"),data:p.data,cli:p.cli,forma:f.forma.value,valor:pg,prox:"",obs:"Pago na entrega do "+p.id});if(f.rep.checked){S.lanc=S.lanc||[];S.lanc.push({id:nid(S.lanc,"X"),data:p.data,tipo:"R",valor:pg,forma:f.forma.value,desc:"entrada do "+p.id,para:S.cfg.socio})}};
+// Formulário para mudar o jeito de pagar de um pedido já feito.
 function fPagPed(id){const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),{modo,e,rs}=pedPag(p),r0=S.rec.find(r=>r.obs==="Pago na entrega do "+id);
  open(head("Mudar pagamento",`${esc(p.id)} · ${esc(c.nome)} · ${brl(pedTotal(p))}`)+`<p class="hint">Use quando o combinado mudou na hora: ia pagar à vista e vai pagar depois, ou mudou a data.</p><form id="fPg">${pagHTML()}<div class="calc" id="pgC"></div><button class="btn pri full" type="submit">Salvar novo pagamento</button></form>`);
  const f=$("#fPg");f.modo.value=modo;f.pago.value=e||0;if(r0)f.forma.value=r0.forma;const nps=[1,2,3,4,5,6,8,10];f.np.value=String(nps.includes(rs.length)?rs.length:1);
@@ -789,11 +968,16 @@ function fPagPed(id){const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),{modo,e,r
  const up=()=>{pagVis(f);pagPrev(f,pedTotal(p));const pg=pagoF(f,pedTotal(p));$("#pgC").innerHTML=pg>=pedTotal(p)?"Quitado na entrega":`Fica devendo <b>${brl(pedTotal(p)-pg)}</b> deste pedido`};f.oninput=f.onchange=up;up();
  f.onsubmit=ev=>{ev.preventDefault();snap();S.rec=S.rec.filter(r=>r.obs!=="Pago na entrega do "+id);S.lanc=(S.lanc||[]).filter(l=>l.desc!=="entrada do "+id);const pg=pagMonta(f,p);pagEntrada(f,p,pg);save();render();pedSheet(id);toast(p.ass?"Pagamento mudado. A assinatura é do combinado antigo: se quiser, apague e assine de novo.":"Pagamento do pedido mudado",1)}}
 /* lembrete de cobrança para a agenda do celular (.ics) */
+// LEMBRETE NA AGENDA. Protege texto para o formato de calendário (.ics).
 const icsEsc=t=>String(t).replace(/\\/g,"\\\\").replace(/[,;]/g,m=>"\\"+m).replace(/\n/g,"\\n");
+// Quebra linhas longas como o formato .ics exige.
 const icsFold=l=>{const o=[];let r=l;while(r.length>60){o.push(r.slice(0,60));r=r.slice(60)}o.push(r);return o.join("\r\n ")};
+// Monta o lembrete de cobrança da próxima parcela de um pedido.
 function icsCob(id){const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),q=parcCli(c.id).find(q=>q.ped===id&&q.resta>0);if(!q)return null;const v=(q.combinado||q.venc).replace(/-/g,""),z=n=>String(n).padStart(2,"0"),d=new Date(),st=`${d.getUTCFullYear()}${z(d.getUTCMonth()+1)}${z(d.getUTCDate())}T${z(d.getUTCHours())}${z(d.getUTCMinutes())}00Z`,link=c.tel?wa(c.tel,msgCobra(c,cliLang(c.id))):"";
  return["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//MadruGO//Lembrete//PT","BEGIN:VEVENT",`UID:${id}-${v}@madrugo.com.br`,`DTSTAMP:${st}`,`DTSTART:${v}T090000`,`DTEND:${v}T091500`,"SUMMARY:"+icsEsc(`Cobrar ${c.nome} · ${brl(q.resta)}`),"DESCRIPTION:"+icsEsc((link?link+"\n":"")+`Pedido ${id} · ${brl(q.resta)}`),...(link?["URL:"+link]:[]),"BEGIN:VALARM","TRIGGER:PT0M","ACTION:DISPLAY","DESCRIPTION:"+icsEsc("Cobrar "+c.nome),"END:VALARM","END:VEVENT","END:VCALENDAR"].map(icsFold).join("\r\n")+"\r\n"}
+// Baixa o lembrete para abrir na agenda do celular.
 function baixaIcs(id){const t=icsCob(id);if(!t){toast("Esse pedido não tem nada em aberto");return}const a=document.createElement("a");a.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(t);a.download=`cobrar-${id}.ics`;document.body.appendChild(a);a.click();a.remove();toast("Abra o arquivo e toque em Adicionar à agenda")}
+// Formulário de novo pedido: itens, preço, estoque disponível e pagamento.
 function fPedido(cid){const e=estq();const ts=S.tipos.filter(t=>t.ativo),fs=S.fardos.filter(f=>f.ativo);
  const line=(cod,q,p)=>`<div class="it"><select data-f="cod" aria-label="Produto"><optgroup label="Fardo fechado (40 pacotes)">${fs.map(f=>`<option value="F:${f.cod}"${"F:"+f.cod===cod?" selected":""}>Fardo ${mod(f.mod).curto} · ${esc(f.nome)}</option>`).join("")}</optgroup><optgroup label="Pacote avulso">${ts.map(t=>`<option value="P:${t.cod}"${"P:"+t.cod===cod?" selected":""}>Pacote ${mod(t.mod).curto} · ${esc(t.nome.replace("Colorido com ","c/ "))}</option>`).join("")}</optgroup></select><input data-f="q" type="number" inputmode="numeric" min="1" value="${q||1}" aria-label="Quantidade"><input data-f="p" type="number" step="0.01" inputmode="decimal" value="${p||""}" aria-label="Preço por pacote"><button type="button" class="x" data-a="rmIt" aria-label="Tirar">✕</button></div>`;
  open(head("Novo pedido","Escolha fardo ou pacote. O preço é por pacote.")+`<form id="fPe"><label>Cliente</label><select name="cli">${opts(S.cli,cid,c=>[c.id,c.nome+(c.ponto?" · "+c.ponto:"")])}</select><button type="button" class="btn sm" data-a="fCli" style="margin-top:8px">+ Cliente novo</button>
@@ -817,11 +1001,13 @@ function fPedido(cid){const e=estq();const ts=S.tipos.filter(t=>t.ativo),fs=S.fa
   if(p.frete)S.fretes.push({id:nid(S.fretes,"T"),data:p.data,ref:p.id,desc:"Entrega "+cliente(p.cli).nome,km:0,valor:p.frete});
   S.demo=false;save();render();pedSheet(p.id,true)};
 }
+// Janela de um pedido: itens, total, pagamento, recibo e ações.
 function pedSheet(id,novo){const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),tot=pedTotal(p),lg=cliLang(c.id);
  const txt=msgPed(p,lg);
  open(head(novo?"Pedido salvo":"Pedido "+p.id)+reciboBox("ped",p.id)+langChips("ped",p.id,lg)+(p.obs?`<p class="hint">${esc(p.obs)}</p>`:"")+
  `<div class="wrap">${assBtn("ped",p.id,p.ass,novo)}${c.tel?`<a class="btn wa" data-a="waImg" href="${wa(c.tel,txt)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>`:""}<button class="btn" data-a="cpImg">Copiar imagem</button><button class="btn" data-a="rShare">Compartilhar imagem</button><button class="btn" data-a="copy" data-v="${esc(txt)}">Copiar texto</button>${p.status!=="Cancelado"?`<button class="btn" data-a="fPagPed" data-v="${p.id}">Mudar pagamento</button>`:""}${parcCli(c.id).some(q=>q.ped===p.id&&q.resta>0)?`<button class="btn" data-a="icsCob" data-v="${p.id}">📅 Lembrar de cobrar</button>`:""}${novo?`<button class="btn" data-a="undoClose">Desfazer</button>`:`<button class="btn del" data-a="delPed" data-v="${p.id}">Cancelar pedido</button>`}</div>`);drawInto("ped",p.id,lg);
  if(novo)yay("Venda feita 🎉",`${brl(tot)} · ${c.nome.split(" ")[0]}`)}
+// Formulário de recebimento de cliente.
 function fReceber(cid){const c0=cid||(S.cli.find(c=>saldoCli(c.id)>0.01)||S.cli[0]).id;
  open(head("Recebi de cliente")+`<form id="fRc"><label>Cliente</label><select name="cli">${opts(S.cli,c0,c=>[c.id,`${c.nome}${saldoCli(c.id)>0.01?" · deve "+brl(saldoCli(c.id)):""}`])}</select>
  <div class="two"><div><label>Valor (R$)</label><input name="v" type="number" step="0.01" inputmode="decimal" required></div><div><label>Forma</label><select name="forma"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div></div>
@@ -829,6 +1015,7 @@ function fReceber(cid){const c0=cid||(S.cli.find(c=>saldoCli(c.id)>0.01)||S.cli[
  <button class="btn ok full" type="submit">Registrar recebimento</button></form>`);
  const f=$("#fRc"),up=()=>{const s=saldoCli(f.cli.value),v=+f.v.value||0;$("#rcC").innerHTML=`Deve <b>${brl(s)}</b>${v?` · depois fica <b>${brl(Math.max(0,s-v))}</b>`:""}`};f.cli.onchange=()=>{f.v.value=saldoCli(f.cli.value).toFixed(2);up()};f.v.oninput=up;f.cli.onchange();
  f.onsubmit=e=>{e.preventDefault();snap();const r={id:nid(S.rec,"R"),data:f.data.value,cli:f.cli.value,forma:f.forma.value,valor:+f.v.value,prox:f.prox.value,obs:""};S.rec.push(r);if(f.rep.checked){S.lanc=S.lanc||[];S.lanc.push({id:nid(S.lanc,"X"),data:r.data,tipo:"R",valor:r.valor,forma:r.forma,desc:"recebido de "+cliente(r.cli).nome,para:S.cfg.socio,ref:r.id})}S.demo=false;save();render();recR(r.id,true)}}
+// Janela do recebimento, com recibo para mandar ao cliente.
 function recR(id,novo){const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),s=saldoCli(r.cli),lg=cliLang(c.id);
  const txt=msgRec(r,lg);
  open(head(novo?"Recebido":"Recibo")+reciboBox("rec",r.id)+langChips("rec",r.id,lg)+
@@ -836,26 +1023,35 @@ function recR(id,novo){const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),s=saldo
  if(novo&&r.valor)yay(s>0.01?"Recebido 💰":"Quitado ✅",`${brl(r.valor)} de ${c.nome.split(" ")[0]}`)}
 
 /* ================= recibo em imagem (formato post 1080×1350) ================= */
+// RECIBO EM IMAGEM. Valor por extenso em português ("mil e duzentos reais").
 function extenso(v){const U=["","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","quatorze","quinze","dezesseis","dezessete","dezoito","dezenove"],D=["","","vinte","trinta","quarenta","cinquenta","sessenta","setenta","oitenta","noventa"],C=["","cento","duzentos","trezentos","quatrocentos","quinhentos","seiscentos","setecentos","oitocentos","novecentos"];
  const a9=n=>{if(n===100)return"cem";const c=Math.floor(n/100),r=n%100,p=[];if(c)p.push(C[c]);if(r<20){if(r)p.push(U[r])}else p.push(D[Math.floor(r/10)]+(r%10?" e "+U[r%10]:""));return p.join(" e ")};
  const reais=Math.floor(v+1e-9),cent=Math.round((v-reais)*100),p=[];const mil=Math.floor(reais/1000),r=reais%1000;if(mil)p.push(mil===1?"mil":a9(mil)+" mil");if(r)p.push(a9(r));
  let s=p.join(r&&(r<100||r%100===0)&&mil?" e ":" ");if(reais)s+=reais===1?" real":" reais";if(cent)s+=(reais?" e ":"")+a9(cent)+(cent===1?" centavo":" centavos");return s||"zero reais"}
+// Número inteiro por extenso em espanhol.
 const esInt=n=>{const U=["","un","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","once","doce","trece","catorce","quince","dieciséis","diecisiete","dieciocho","diecinueve","veinte","veintiún","veintidós","veintitrés","veinticuatro","veinticinco","veintiséis","veintisiete","veintiocho","veintinueve"],D=["","","","treinta","cuarenta","cincuenta","sesenta","setenta","ochenta","noventa"],C=["","ciento","doscientos","trescientos","cuatrocientos","quinientos","seiscientos","setecientos","ochocientos","novecientos"];
  const a99=n=>n<30?U[n]:D[Math.floor(n/10)]+(n%10?" y "+U[n%10]:""),a999=n=>n===100?"cien":(C[Math.floor(n/100)]+(n%100?" "+a99(n%100):"")).trim();
  if(!n)return"cero";const mi=Math.floor(n/1e6),mil=Math.floor(n%1e6/1e3),r=n%1e3,p=[];if(mi)p.push(mi===1?"un millón":a999(mi)+" millones");if(mil)p.push(mil===1?"mil":a999(mil)+" mil");if(r)p.push(a999(r));return p.join(" ")};
+// Número por extenso em chinês financeiro (壹贰叁…), como nos recibos de lá.
 const zhInt=n=>{if(!n)return"零";const D="零壹贰叁肆伍陆柒捌玖",U=["","拾","佰","仟"],G=["","万","亿"],t=String(n);let r="",z=false;
  for(let i=0;i<t.length;i++){const d=+t[i],pos=t.length-1-i,u=pos%4,g=Math.floor(pos/4);if(d===0)z=true;else{if(z)r+="零";z=false;r+=D[d]+U[u]}if(u===0&&g>0&&+t.slice(Math.max(0,i-3),i+1)>0)r+=G[g]}return r};
+// Valor por extenso na língua do cliente.
 const extensoL=(v,lang)=>{if(lang!=="es"&&lang!=="zh")return extenso(v);v=Math.round((+v||0)*100);const re=Math.floor(v/100),ce=v%100;
  if(lang==="es"){if(!re&&!ce)return"cero reales";return(re?esInt(re)+(re===1?" real":" reales"):"")+(ce?(re?" con ":"")+esInt(ce)+(ce===1?" centavo":" centavos"):"")}
  return(re?zhInt(re)+"雷亚尔":"")+(ce?zhInt(ce)+"分":re?"整":"零雷亚尔整")};
+// Escreve texto no desenho quebrando a linha quando passa da largura.
 const wrapTx=(c,t,x,y,w,lh)=>{const ws=String(t).split(" ");let l="";for(const p of ws){const tt=l?l+" "+p:p;if(c.measureText(tt).width>w&&l){c.fillText(l,x,y);y+=lh;l=p}else l=tt}if(l)c.fillText(l,x,y);return y+lh};
+// Carrega uma imagem (logo, assinatura) e espera ficar pronta; se falhar, segue sem ela.
 const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+// O que vai em cada tipo de recibo (pedido, recebimento, pagamento à costureira): título, valor, grade e assinatura.
+// O robô do WhatsApp usa este MESMO código (scripts/extrair-recibo.js) para o recibo sair igual nos dois.
 const RSPEC={
  ped:(id,lang="pt")=>{const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),L=l=>tr(lang,l);return{lang,L:recL(lang),ext:extensoL(pedTotal(p),lang),tit:L("ped:tit"),num:p.id,valor:pedTotal(p),stamp:L("ped:stamp"),data:p.data,frase:tr(lang,"ped:frase",{nome:c.nome,parc:pagFrase(p,lang)}),grid:[[L("g:cli"),c.nome],[L("g:entregue"),fmtDL(p.data,lang)],[L("g:onde"),c.ponto||c.local||"—"],[L("g:pecas"),n0(pedPecas(p))]],itens:[...p.itens.map(i=>[itNomeL(i,lang),brl(itPac(i)*i.preco),i.un==="F"&&fardo(i.cod)?fdDescL(fardo(i.cod),i.qtd,lang):""]),...pagItens(p,lang)],total:pedTotal(p),ass:p.ass,quem:c.nome}},
  rec:(id,lang="pt")=>{const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),s=saldoCli(r.cli),L=l=>tr(lang,l);return{lang,L:recL(lang),ext:extensoL(r.valor,lang),tit:L("rec:tit"),num:r.id,valor:r.valor,stamp:L("rec:stamp"),data:r.data,frase:tr(lang,"rec:frase",{nome:c.nome}),grid:[[L("g:cli"),c.nome],[L("g:pago"),`${fmtDL(r.data,lang)} · ${formaL(r.forma,lang)}`]],itens:[[L("rec:valor"),brl(r.valor),""],[L("rec:saldo"),s>0.01?brl(s):L("quitado"),""]],ass:r.ass,quem:S.cfg.dono}},
  pagC:id=>{const p=S.pagC.find(x=>x.id===id),c=cos(p.cid),ls=S.lotes.filter(l=>l.cid===p.cid&&l.ret&&l.ret<=p.data).sort((a,b)=>a.ret<b.ret?1:-1).slice(0,3);return{tit:"Recibo de costura",num:p.id,valor:p.valor,stamp:"PAGO",data:p.data,frase:`${c.nome} recebeu de ${S.cfg.empresa} a quantia acima pela costura.`,grid:[["Costureira",c.nome],["Pago em",`${fmtD(p.data)} · ${p.forma}`]],itens:[...ls.map(l=>[`${mod(l.mod).curto} ${l.cor||""} · voltou ${fmtDc(l.ret)}`,`${n0(l.dev)} × ${brl(l.preco)}`,""]),["Saldo depois",brl(Math.max(0,saldoC(p.cid))),""]],ass:p.ass,quem:c.nome}},
  lote:id=>{const l=S.lotes.find(x=>x.id===id),c=cos(l.cid);return{tit:"Entrega de corte",num:l.id,big:n0(l.env)+" peças",sub:`${mod(l.mod).nome}${l.cor?" · "+l.cor:""}`,stamp:"CORTE",data:l.data,frase:`${c.nome} recebeu o corte abaixo para costurar.`,grid:[["Costureira",c.nome],["Entregue em",fmtD(l.data)]],itens:[["Costura por peça",brl(l.preco),""],["Valor se voltar tudo",brl(l.env*l.preco),""]],ass:l.ass,quem:c.nome}},
  rep:id=>{const l=S.lanc.find(x=>x.id===id);return{tit:"Repasse",num:l.id,valor:l.valor,stamp:"REPASSE",data:l.data,frase:`${l.para||S.cfg.socio} recebeu de ${S.cfg.dono} a quantia acima${l.desc?", referente a "+l.desc:""}.`,grid:[["Para",l.para||S.cfg.socio],["Em",`${fmtD(l.data)} · ${l.forma}`]],itens:[],ass:l.ass,quem:l.para||S.cfg.socio}}};
+// Desenha o recibo 1080×1350 (formato de post) num canvas: cabeçalho, valor, carimbo, grade de itens, assinatura e rodapé.
 async function drawRecibo(sp){
  try{await document.fonts.ready}catch(e){}
  const W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
@@ -895,19 +1091,26 @@ async function drawRecibo(sp){
  {const t1=RL.feito,t2="MadruGO",t3=RL.slogan;c.font=`500 21px ${T}`;const w1=c.measureText(t1).width,w3=c.measureText(t3).width;c.font=`800 21px ${N}`;const w2=c.measureText(t2).width;const x0=(W-(34+w1+w2+w3))/2,yy=py+66;hexL(x0,yy-22,26,"#fff");
   c.fillStyle="#a9b4cc";c.font=`500 21px ${T}`;c.fillText(t1,x0+34,yy);c.fillStyle="#fff";c.font=`800 21px ${N}`;c.fillText(t2,x0+34+w1,yy);c.fillStyle=SUN;c.font=`600 21px ${T}`;c.fillText(t3,x0+34+w1+w2,yy)}
  return cv}
+// Último recibo desenhado (canvas, nome do arquivo e imagem PNG), para copiar ou compartilhar.
 let RCV=null,RNM="recibo",RBLOB=null;
+// Espaço na janela onde a imagem do recibo aparece.
 const reciboBox=(k,id)=>`<img id="rImg" alt="Recibo ${esc(id)}" style="width:100%;max-width:440px;aspect-ratio:1080/1350;display:block;margin:8px auto;border-radius:14px;box-shadow:0 6px 24px rgba(14,42,92,.18);background:#FFF8EC">`;
+// Desenha o recibo na língua escolhida e mostra na janela.
 async function drawInto(k,id,lang="pt"){RBLOB=null;const cv=await drawRecibo(RSPEC[k](id,lang));RCV=cv;RNM=`recibo-${id}`;RBLOB=new Promise(r=>cv.toBlob(r,"image/png"));const im=$("#rImg");if(im)im.src=cv.toDataURL("image/png")}
 /* copia a imagem do recibo para colar no WhatsApp; devolve false se o navegador não deixa */
+// Copia a imagem do recibo para colar no WhatsApp; devolve false se o navegador não deixa.
 function cpImg(aviso=true){if(!RBLOB||!navigator.clipboard||!window.ClipboardItem){if(aviso)toast("Este navegador não copia imagem. Use Compartilhar imagem.");return false}
  try{navigator.clipboard.write([new ClipboardItem({"image/png":RBLOB})]).then(()=>{if(aviso)toast("Imagem copiada. No WhatsApp, toque e segure no campo de mensagem e escolha Colar.")}).catch(()=>{if(aviso)toast("Não consegui copiar. Use Compartilhar imagem.")});return true}catch(e){if(aviso)toast("Não consegui copiar. Use Compartilhar imagem.");return false}}
+// Compartilha a imagem do recibo pelo menu do celular (WhatsApp, etc.).
 async function rShare(){if(!RCV)return;const b=await new Promise(r=>RCV.toBlob(r,"image/png"));const file=new File([b],RNM+".png",{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:RNM});return}}catch(e){if(e&&e.name==="AbortError")return}
  try{await navigator.clipboard.write([new ClipboardItem({"image/png":b})]);toast("Imagem copiada. Cole na conversa do WhatsApp");return}catch(e){}
  toast("Segure o dedo na imagem e toque em Copiar ou Salvar")}
 
 /* ================= caixa e repasses ================= */
+// CAIXA. Mês que está aberto na tela do caixa.
 let cxM=today().slice(0,7);
+// Todos os movimentos de dinheiro do mês: recebimentos, pagamentos de costura, despesas, entradas e repasses.
 const cxMov=ym=>{const L=[];const inM=d=>(d||"").startsWith(ym);
  S.rec.filter(r=>r.valor>0&&inM(r.data)).forEach(r=>L.push({t:"E",data:r.data,valor:r.valor,desc:"Recebi de "+cliente(r.cli).nome,sub:r.forma,ref:r.id,a:"recR"}));
  S.pagC.filter(p=>inM(p.data)).forEach(p=>L.push({t:"S",data:p.data,valor:p.valor,desc:"Costura · "+cos(p.cid).nome,sub:p.forma,ref:p.id,a:"recPC"}));
@@ -915,29 +1118,36 @@ const cxMov=ym=>{const L=[];const inM=d=>(d||"").startsWith(ym);
  S.fretes.filter(f=>inM(f.data)&&f.valor).forEach(f=>L.push({t:"S",data:f.data,valor:f.valor,desc:"Frete · "+f.desc,sub:f.km?f.km+" km":""}));
  (S.lanc||[]).filter(l=>inM(l.data)).forEach(l=>L.push({t:l.tipo,data:l.data,valor:l.valor,desc:l.tipo==="R"?"Passei para "+(l.para||S.cfg.socio):l.desc,sub:[l.forma,l.tipo==="R"?l.desc:""].filter(Boolean).join(" · "),ref:l.id,a:"lanc"}));
  return L.sort((a,b)=>a.data<b.data?1:-1)};
+// Tela do caixa: entradas, saídas, repasses e o que sobra no mês.
 function caixa(){const L=cxMov(cxM),e=L.filter(x=>x.t==="E").reduce((a,x)=>a+x.valor,0),sd=L.filter(x=>x.t==="S").reduce((a,x)=>a+x.valor,0),rp=L.filter(x=>x.t==="R").reduce((a,x)=>a+x.valor,0),fica=e-sd-rp;const[y,m]=cxM.split("-");
  open(head("Caixa e repasses",`O que entrou, o que saiu e o que foi para ${esc(S.cfg.socio)}`)+`<div class="month" style="display:flex;align-items:center;gap:8px;margin:6px 0"><button class="x" data-a="cxM" data-v="-1" aria-label="Mês anterior">‹</button><strong style="flex:1;text-align:center;font:800 17px Montserrat,system-ui,sans-serif">${MES[+m-1]} ${y}</strong><button class="x" data-a="cxM" data-v="1" aria-label="Próximo mês">›</button></div>
  <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0"><div class="kpi k-in"><b>${brl(e)}</b><span>entrou</span></div><div class="kpi k-out"><b>${brl(sd)}</b><span>saiu (despesas)</span></div><div class="kpi" style="background:color-mix(in srgb,var(--navy) 10%,var(--plane));border-color:color-mix(in srgb,var(--navy) 40%,var(--line))"><b style="color:light-dark(var(--navy),var(--ink))">${brl(rp)}</b><span>foi para ${esc(S.cfg.socio)}</span></div><div class="kpi k-dark"><b class="${fica<0?"neg":""}" style="${fica<0?"color:#ff7a72":""}">${brl(fica)}</b><span>ficou com você</span></div></div>
  <div class="wrap"><button class="btn pri" data-a="fRep">→ Passei para ${esc(S.cfg.socio)}</button><button class="btn" data-a="fLanc" data-v="S">+ Despesa</button><button class="btn" data-a="fLanc" data-v="E">+ Entrada</button></div>
  <div class="list">${L.map(x=>`<button class="row s-${x.t==="E"?"ok":x.t==="R"?"acc":"late"}"${x.a?` data-a="${x.a}" data-v="${x.ref}"`:""}><span class="t">${esc(x.desc)}</span><span class="v ${x.t==="E"?"in":x.t==="S"?"out":""}" ${x.t==="R"?'style="color:var(--navy)"':""}>${x.t==="E"?"+":"−"}${brl(x.valor)}</span><span class="s">${fmtD(x.data)}${x.sub?" · "+esc(x.sub):""}</span></button>`).join("")||`<p class="empty">Nada lançado neste mês.</p>`}</div>
  <p class="hint">"Ficou com você" = entrou − despesas − o que passou para ${esc(S.cfg.socio)}. Vendas e pagamentos de costura entram aqui sozinhos.</p>`)}
+// Formulário de repasse (dinheiro que vai para o sócio/pai).
 function fRep(){const fica=(()=>{const L=cxMov(today().slice(0,7));return L.filter(x=>x.t==="E").reduce((a,x)=>a+x.valor,0)-L.filter(x=>x.t!=="E").reduce((a,x)=>a+x.valor,0)})();
  open(head(`Passei para ${S.cfg.socio}`,`Neste mês você está com ${brl(fica)} pelas contas do app.`)+`<form id="fRp"><div class="two"><div><label>Valor (R$)</label><input name="v" type="number" step="0.01" inputmode="decimal" required></div><div><label>Como</label><select name="forma"><option>Pix</option><option>Dinheiro</option></select></div></div>
  <label>Data</label><input name="data" type="date" value="${today()}"><label>Do que é (opcional)</label><input name="desc" placeholder="Ex.: parte das vendas da semana"><button class="btn pri full" type="submit" style="margin-top:14px">Registrar repasse</button></form>`);
  $("#fRp").onsubmit=e=>{e.preventDefault();const f=e.target;snap();S.lanc=S.lanc||[];const l={id:nid(S.lanc,"X"),data:f.data.value,tipo:"R",valor:+f.v.value,forma:f.forma.value,desc:f.desc.value.trim(),para:S.cfg.socio};S.lanc.push(l);save();render();lancSheet(l.id,true)}}
+// Formulário de nova despesa ou entrada avulsa.
 function fLanc(t){open(head(t==="S"?"Nova despesa":"Nova entrada")+`<form id="fLc"><label>Descrição</label><input name="desc" required placeholder="${t==="S"?"Ex.: embalagem, aluguel da oficina":"Ex.: venda no balcão"}"><div class="two"><div><label>Valor (R$)</label><input name="v" type="number" step="0.01" inputmode="decimal" required></div><div><label>Forma</label><select name="forma"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div></div><label>Data</label><input name="data" type="date" value="${today()}"><button class="btn pri full" type="submit" style="margin-top:14px">Lançar</button></form>`);
  $("#fLc").onsubmit=e=>{e.preventDefault();const f=e.target;snap();S.lanc=S.lanc||[];S.lanc.push({id:nid(S.lanc,"X"),data:f.data.value,tipo:t,valor:+f.v.value,forma:f.forma.value,desc:f.desc.value.trim()});save();render();caixa();toast("Lançado")}}
+// Janela de um lançamento do caixa.
 function lancSheet(id,novo){const l=S.lanc.find(x=>x.id===id);if(l.tipo!=="R"){open(head(l.desc,fmtD(l.data))+`<dl><dt>Tipo</dt><dd>${l.tipo==="S"?"Despesa":"Entrada"}</dd><dt>Valor</dt><dd>${brl(l.valor)}</dd><dt>Forma</dt><dd>${esc(l.forma)}</dd></dl><div class="wrap"><button class="btn" data-a="caixa">← Caixa</button><button class="btn del" data-a="delLanc" data-v="${l.id}">Apagar</button></div>`);return}
  open(head(novo?"Repasse registrado":"Repasse")+reciboBox("rep",l.id)+`<div class="wrap">${assBtn("rep",l.id,l.ass,novo)}<button class="btn" data-a="caixa">← Caixa</button>${novo?`<button class="btn" data-a="undoClose">Desfazer</button>`:`<button class="btn del" data-a="delLanc" data-v="${l.id}">Apagar</button>`}</div>`);drawInto("rep",l.id);if(novo)yay("Repasse anotado",`${brl(l.valor)} para ${l.para}`)}
 
 /* ================= assinatura na tela ================= */
+// ASSINATURA. O que mostrar na tela de assinatura de cada tipo de recibo.
 const ASS={
  ped:(id,lang="pt")=>{const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),f=l=>tr(l,"a:ped",{emp:S.cfg.empresa,id:p.id,pecas:n0(pedPecas(p)),total:brl(pedTotal(p)),parc:pagAss(p,l)});return{rec:p,quem:c.nome,lang,frase:f(lang),frasePt:f("pt"),volta:()=>pedSheet(id)}},
  rec:(id,lang="pt")=>{const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),f=l=>tr(l,"a:rec",{valor:brl(r.valor),forma:formaL(r.forma,l),emp:S.cfg.empresa,data:fmtDL(r.data,l),saldo:brl(Math.max(0,saldoCli(r.cli)))});return{rec:r,quem:c.nome,lang,frase:f(lang),frasePt:f("pt"),volta:()=>recR(id)}},
  pagC:id=>{const p=S.pagC.find(x=>x.id===id),c=cos(p.cid);return{rec:p,quem:c.nome,frase:`Recebi de ${S.cfg.empresa} ${brl(p.valor)} (${p.forma}) pela costura, em ${fmtD(p.data)}.`,volta:()=>recPC(id)}},
  rep:id=>{const l=S.lanc.find(x=>x.id===id);return{rec:l,quem:l.para||S.cfg.socio,frase:`Recebi de ${S.cfg.dono} ${brl(l.valor)} (${l.forma}) em ${fmtD(l.data)}${l.desc?", referente a "+l.desc:""}.`,volta:()=>lancSheet(id)}},
  lote:id=>{const l=S.lotes.find(x=>x.id===id),c=cos(l.cid);return{rec:l,quem:c.nome,frase:`Recebi o corte ${l.id}: ${n0(l.env)} peças de ${mod(l.mod).nome}${l.cor?" "+l.cor:""}, para costurar a ${brl(l.preco)} por peça.`,volta:()=>loteSheet(id)}}};
+// Língua da tela de assinatura (a do cliente do pedido/recebimento).
 const assLang=(k,id)=>k==="ped"?cliLang((S.ped.find(x=>x.id===id)||{}).cli):k==="rec"?cliLang((S.rec.find(x=>x.id===id)||{}).cli):"pt";
+// Abre a tela para o cliente/costureira assinar com o dedo.
 function assinar(k,id){const A=ASS[k](id,assLang(k,id));$("#toast").style.display="none";
  open(head("Assine aqui","Use o dedo. Pode ser no seu celular, na hora da entrega.")+`<div class="decl">${esc(A.frase)}</div>${A.lang&&A.lang!=="pt"?`<p class="hint decl-pt" style="margin:4px 2px 0;font-size:12px">${esc(A.frasePt)}</p>`:""}
  <label>Nome de quem assina</label><input id="sgN" value="${esc(A.quem)}" autocomplete="off">${k==="ped"||k==="lote"?`<label>Quem recebeu (nome completo)</label><input id="sgR" autocomplete="off" placeholder="ex.: costureira Aparecida da Silva">`:""}
@@ -951,14 +1161,18 @@ function assinar(k,id){const A=ASS[k](id,assLang(k,id));$("#toast").style.displa
  cv.onpointermove=e=>{if(!on)return;const[x,y]=pt(e);g.beginPath();g.moveTo(lx,ly);g.lineTo(x,y);g.stroke();lx=x;ly=y;cv.n++};
  cv.onpointerup=cv.onpointercancel=()=>on=false;
 }
+// Guarda a assinatura (desenho, nome, quem recebeu e um código de conferência).
 async function assOk(k,id){const cv=$("#sgC"),nome=$("#sgN").value.trim(),rcb=$("#sgR")?$("#sgR").value.trim():"";if(!nome){$("#sgE").textContent="Escreva o nome de quem está assinando.";return}if((cv.n||0)<8){$("#sgE").textContent="Faça a assinatura no quadro branco.";return}
  const A=ASS[k](id,assLang(k,id)),t=document.createElement("canvas"),w=360,h=Math.round(cv.height*w/cv.width);t.width=w;t.height=h;const tg=t.getContext("2d");tg.fillStyle="#fff";tg.fillRect(0,0,w,h);tg.drawImage(cv,0,0,w,h);
  const quando=new Date().toISOString();let cod="";try{const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode([k,id,nome,rcb,A.frase,quando].join("|")));cod=[...new Uint8Array(buf)].slice(0,4).map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase()}catch(e){cod=Math.random().toString(16).slice(2,10).toUpperCase()}
  snap();A.rec.ass={nome,frase:A.frase,quando,cod,img:t.toDataURL("image/png")};if(rcb)A.rec.ass.recebeu=rcb;if(A.lang&&A.lang!=="pt")Object.assign(A.rec.ass,{lang:A.lang,frasePt:A.frasePt});save();render();A.volta();yay("Assinado ✍",nome.split(" ")[0])}
 
 /* ================= mais ================= */
+// ABA MAIS. Atalhos da aba Mais: título, explicação e ícone de cada um.
 const TILES=[["whats","Entrar com o WhatsApp","Ver aqui o que você anotou pelo robô","M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"],["caixa","Caixa e repasses","Entradas, despesas e o que foi para o seu pai","M3 6h18v12H3z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],["modelos","Modelos e preços","Costura por peça e preço de venda","M4 7h16v10H4z|M8 7v10"],["tipos","Pacotes e fardos","O que vai em cada pacote","M3 8l9-4 9 4-9 4z|M3 8v8l9 4 9-4V8"],["costs","Costureiras","Telefone, Pix, ativa ou não","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4 21c1-4 4-6 8-6s7 2 8 6"],["relat","Relatórios","Produção, custo por peça e vendas","M4 20V10M10 20V4M16 20v-7M22 20H2"],["fretes","Fretes e entregas","Quanto gastou levando mercadoria","M3 7h11v9H3z|M14 10h4l3 3v3h-7"],["empresa","Minha fábrica","Nome, Pix, meta e prazos","M4 21V8l8-5 8 5v13|M9 21v-6h6v6"],["backup","Backup","Copiar ou restaurar os dados","M12 3v12|M7 10l5 5 5-5|M4 21h16"],["indicar","Indicar uma fábrica","Mande o MadruGO para quem ainda anota no caderno","M4 12h11|M11 7l5 5-5 5|M20 4v16"],["plano","Já está no MadruGO?","Planos para outras fábricas","M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z"]];
+// Desenha a grade de atalhos da aba Mais.
 function rMais(){$("#mGrid").innerHTML=TILES.map(([k,t,s,d])=>`<button class="mTile" data-a="m" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.split("|").map(p=>`<path d="${p}"/>`).join("")}</svg><b>${t}</b><small>${s}</small></button>`).join("")+`<div class="demo" style="grid-column:1/-1">${S.demo?"Você está vendo os dados importados da planilha <b>Fábrica de Estojos</b> (2026). Tudo fica salvo só neste aparelho até ligarmos o banco online.":"Os dados ficam salvos neste aparelho até ligarmos o banco online."}</div>`}
+// Abre a tela de cada atalho da aba Mais (empresa, modelos, backup…).
 function mais(k){
  if(k==="whats"){nuvemTela();return}
  if(k==="caixa"){caixa();return}
@@ -991,29 +1205,37 @@ function mais(k){
   <div class="list"><div class="row s-ok"><span class="t">Grátis</span><span class="v">R$ 0</span><span class="s">Até 3 costureiras e 10 clientes</span></div><div class="row s-acc"><span class="t">Oficina</span><span class="v">a definir</span><span class="s">Costureiras e clientes ilimitados, recibo no WhatsApp</span></div><div class="row s-acc"><span class="t">Fábrica</span><span class="v">a definir</span><span class="s">Vários usuários (vendedor, cortador), relatórios e backup no Drive</span></div></div>
   <p class="hint">Faixas de exemplo para você decidir. Nada aqui cobra ninguém ainda.</p>`);return}
 }
+// Formulário de costureira.
 function fCos(id){const c=id?cos(id):{nome:"",tel:"",pix:"",ativa:true};
  open(head(id?"Editar costureira":"Nova costureira")+`<form id="fCo"><label>Nome</label><input name="nome" value="${esc(c.nome)}" required><div class="two"><div><label>WhatsApp</label><input name="tel" inputmode="tel" value="${esc(c.tel)}"></div><div><label>Chave Pix</label><input name="pix" value="${esc(c.pix)}"></div></div>
  <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" name="ativa" style="width:22px;min-height:22px"${c.ativa?" checked":""}> Ativa (aparece nas listas)</label><button class="btn pri full" type="submit" style="margin-top:14px">Salvar</button></form>`);
  const f=$("#fCo");f.onsubmit=e=>{e.preventDefault();snap();const d={nome:f.nome.value.trim(),tel:f.tel.value.trim(),pix:f.pix.value.trim(),ativa:f.ativa.checked};if(id)Object.assign(c,d);else S.cost.push({id:nid(S.cost,"c",1),...d});S.demo=false;commit("Costureira salva")}}
+// Formulário de tipo de pacote (o que vai em cada pacote).
 function fTipo(cod){const t=cod?tipo(cod):{cod:"",mod:S.modelos[0].id,nome:"",comp:{Preto:4},porFardo:40,ativo:true};
  open(head(cod?"Editar pacote":"Novo tipo de pacote")+`<form id="fTp"><div class="two"><div><label>Código</label><input name="cod" value="${esc(t.cod)}" ${cod?"readonly":""} required placeholder="2Z-AZU"></div><div><label>Modelo</label><select name="mod">${opts(S.modelos,t.mod,m=>[m.id,m.nome])}</select></div></div>
  <label>Nome</label><input name="nome" value="${esc(t.nome)}" required><label>Composição (cor:quantidade, separado por vírgula)</label><input name="comp" value="${esc(Object.entries(t.comp).map(([c,q])=>c+":"+q).join(", "))}">
  <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" name="ativo" style="width:22px;min-height:22px"${t.ativo?" checked":""}> Ativo</label><button class="btn pri full" type="submit" style="margin-top:14px">Salvar</button></form>`);
  const f=$("#fTp");f.onsubmit=e=>{e.preventDefault();const comp={};f.comp.value.split(",").forEach(p=>{const[c,q]=p.split(":");if(c&&+q)comp[normCor(c)]=+q});if(!Object.keys(comp).length)return;snap();const d={cod:f.cod.value.trim().toUpperCase(),mod:f.mod.value,nome:f.nome.value.trim(),comp,ativo:f.ativo.checked};if(cod)Object.assign(t,d);else if(!tipo(d.cod))S.tipos.push(d);commit("Pacote salvo")}}
+// Formulário de tipo de fardo (quantos pacotes de cada tipo).
 function fFdTipo(cod){const t=cod?fardo(cod):{cod:"",mod:S.modelos[1].id,nome:"",comp:{},ativo:true};
  open(head(cod?"Editar fardo":"Novo tipo de fardo","Diga quantos pacotes de cada tipo vão no fardo.")+`<form id="fFt"><div class="two"><div><label>Código</label><input name="cod" value="${esc(t.cod)}" ${cod?"readonly":""} required placeholder="2Z-MEI"></div><div><label>Modelo</label><select name="mod">${opts(S.modelos,t.mod,m=>[m.id,m.nome])}</select></div></div><label>Nome</label><input name="nome" value="${esc(t.nome)}" required placeholder="Meio a meio">
  <div id="ftC">${S.tipos.filter(x=>x.ativo).map(x=>`<div class="two" data-m="${x.mod}" style="align-items:center"><span>${esc(mod(x.mod).curto+" · "+x.nome)}</span><input type="number" min="0" inputmode="numeric" name="c_${x.cod}" value="${t.comp[x.cod]||0}"></div>`).join("")}</div><p class="hint" id="ftS"></p>
  <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" name="ativo" style="width:22px;min-height:22px"${t.ativo?" checked":""}> Ativo</label><button class="btn pri full" type="submit" style="margin-top:14px">Salvar</button></form>`);
  const f=$("#fFt"),up=()=>{$$("#ftC [data-m]").forEach(r=>r.hidden=r.dataset.m!==f.mod.value);const tot=S.tipos.filter(x=>x.mod===f.mod.value).reduce((a,x)=>a+(+(f["c_"+x.cod]||{}).value||0),0);$("#ftS").textContent=`Total: ${tot} pacotes${tot!==40?" (o normal é 40)":""}`};f.oninput=up;up();
  f.onsubmit=e=>{e.preventDefault();const comp={};S.tipos.filter(x=>x.mod===f.mod.value&&f["c_"+x.cod]&&+f["c_"+x.cod].value>0).forEach(x=>comp[x.cod]=+f["c_"+x.cod].value);if(!Object.keys(comp).length)return;snap();const d={cod:f.cod.value.trim().toUpperCase(),mod:f.mod.value,nome:f.nome.value.trim(),comp,ativo:f.ativo.checked};if(cod)Object.assign(t,d);else if(!fardo(d.cod))S.fardos.push(d);commit("Fardo salvo")}}
+// Formulário de compra de insumo (entra no estoque e no caixa).
 function fCompra(id){const i=S.ins.find(x=>x.id===id);open(head(i.nome,`Em estoque: ${n0(i.est)} ${esc(i.un)}`)+`<form id="fCp"><div class="two"><div><label>Quantidade comprada</label><input name="q" type="number" inputmode="decimal" required></div><div><label>Preço por ${esc(i.un)}</label><input name="p" type="number" step="0.01" value="${i.preco||""}"></div></div><label>Fornecedor</label><input name="forn"><div class="two"><div><label>Estoque mínimo</label><input name="min" type="number" value="${i.min}"></div><div><label>Usei / acertar estoque para</label><input name="set" type="number" placeholder="${i.est}"></div></div><button class="btn pri full" type="submit" style="margin-top:14px">Salvar</button></form>`);
  const f=$("#fCp");f.q.required=false;f.onsubmit=e=>{e.preventDefault();const q=+f.q.value||0;if(q<0){toast("A quantidade comprada não pode ser negativa. Para baixar o estoque, use “acertar estoque para”.");return}snap();if(q){i.est+=q;if(+f.p.value)i.preco=+f.p.value;S.comp.push({id:nid(S.comp,"CP"),data:today(),ins:i.id,q,preco:+f.p.value||0,forn:f.forn.value.trim()})}if(f.set.value!=="")i.est=+f.set.value;i.min=+f.min.value||0;commit("Insumo atualizado")}}
+// Formulário de novo insumo.
 function fIns(){open(head("Novo insumo")+`<form id="fIn"><label>Nome</label><input name="nome" required placeholder="Ex.: Forro"><label>Unidade</label><input name="un" value="un"><button class="btn pri full" type="submit" style="margin-top:14px">Salvar</button></form>`);$("#fIn").onsubmit=e=>{e.preventDefault();snap();S.ins.push({id:nid(S.ins,"I"),nome:e.target.nome.value.trim(),un:e.target.un.value.trim(),est:0,min:0,preco:0});commit("Insumo criado")}}
+// Formulário para corrigir um corte já enviado.
 function fLote(id){const l=S.lotes.find(x=>x.id===id);open(head("Corrigir corte "+l.id)+`<form id="fLo"><div class="two"><div><label>Enviado</label><input name="env" type="number" value="${l.env}"></div><div><label>Voltou</label><input name="dev" type="number" value="${l.dev}"></div></div><div class="two"><div><label>Costura por peça</label><input name="preco" type="number" step="0.01" value="${l.preco}"></div><div><label>Ajuste (R$, + ou −)</label><input name="aj" type="number" step="0.01" value="${l.aj||0}"></div></div><label>Cor</label><input name="cor" value="${esc(l.cor)}"><label>Obs.</label><input name="obs" value="${esc(l.obs)}"><p class="hint">Corrigir aqui não mexe no estoque. Se a quantidade que voltou mudou, faça uma contagem no Estoque.</p><button class="btn pri full" type="submit">Salvar</button></form>`);
  $("#fLo").onsubmit=e=>{e.preventDefault();snap();const f=e.target;["env","dev","preco","aj"].forEach(x=>l[x]=+f[x].value||0);l.cor=f.cor.value.trim();l.obs=f.obs.value.trim();commit("Corte corrigido")}}
 
 /* ================= cliques ================= */
+// NAVEGAÇÃO. Abas do app, na ordem da barra de baixo.
 const TABS=["inicio","costura","estoque","vendas","mais"];
+// Troca de aba: mostra a tela certa, marca o botão e redesenha.
 function goTab(v){tab=v;$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));$$("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$("#tabs").style.setProperty("--ti",TABS.indexOf(v));$("main").scrollTop=0;try{location.hash=v==="inicio"?"":v}catch(e){}}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v;
  const map={tab:()=>{close();goTab(v)},close,cos:()=>cosSheet(v),lote:()=>loteSheet(v),fEnviar:()=>fEnviar(v),fRetirar:()=>fRetirar(v),fPagarC:()=>fPagarC(v),recPC:()=>recPC(v),fEmbalar,fFardo,fContar:()=>fContar(v),fPedido:()=>fPedido(v),fReceber:()=>fReceber(v),cli:()=>cliSheet(v),fCli:()=>fCli(v),impCont:()=>impCont(),lang:()=>{const[k,id,l]=v.split("|"),cid=k==="ped"?(S.ped.find(x=>x.id===id)||{}).cli:k==="rec"?(S.rec.find(x=>x.id===id)||{}).cli:id,c=S.cli.find(x=>x.id===cid);if(!c)return;c.lang=l;save();if(k==="ped")pedSheet(id);else if(k==="rec")recR(id);else cliSheet(id)},impAdd:()=>impAdd(),ped:()=>pedSheet(v),recR:()=>recR(v),m:()=>mais(v),fCos:()=>fCos(v),fTipo:()=>fTipo(v),rShare,caixa,fRep,fLanc:()=>fLanc(v),lanc:()=>lancSheet(v),cxM:()=>{const[y,m]=cxM.split("-").map(Number),d=new Date(y,m-1+(+v),1);cxM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;caixa()},delLanc:()=>{snap();S.lanc=S.lanc.filter(x=>x.id!==v);save();render();caixa();toast("Apagado")},fFdTipo:()=>fFdTipo(v),fCompra:()=>fCompra(v),fFicha,fMedias,fIns,fLote:()=>fLote(v),
