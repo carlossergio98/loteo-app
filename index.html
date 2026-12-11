@@ -320,7 +320,7 @@ const I18N={pt:{
   "m:rec":"*收据 · {emp}*\n已于{data}收到{nome}付款{valor}（{forma}）。\n\n剩余欠款：{saldo}{prox}{ass}\n\n谢谢！","m:quitado":"已付清 ✅","m:prox":"\n下次付款：{d}",
   "m:ass":"\n\n✍ 由{n}签名{r}\n{q} · 编码 {c}",
   "m:cob":"{n}你好！我这边是{emp}。{corpo}。今天方便付款吗？{pix}","m:cobVenc":"有一期{v}的分期款已于{d}到期","m:cobProx":"下一期分期款{v}，{d}到期","m:pix":" Pix：{pix}",
-  "m:ofe":"{n}你好！新款笔袋到货了，要不要给你留一些？","r:num":"单号 ","r:total":"合计","r:ass":"签名","r:assEm":"签名时间 {q} · 编码 {c}","r:feito":"由 ","r:slogan":" 制作  ·  记录、管理，轻松解决。",
+  "m:ofe":"{n}你好！新款笔袋到货了，要不要给你留一些？","r:num":"单号 ","r:total":"合计","r:ass":"签名","r:assEm":"签名时间 {q} · 编码 {c}","r:feito":"制作工具 ","r:slogan":" 制作  ·  记录、管理，轻松解决。",
   "ped:tit":"送货单","ped:stamp":"已交货","ped:frase":"已向{nome}交付以下货物{parc}。","ped:parc":"，分{n}期付款","g:cli":"客户","g:entregue":"交货日期","g:onde":"地点","g:pecas":"件数","parcela":"第{n}期 · {d}",
   "rec:tit":"付款收据","rec:stamp":"已付款","rec:frase":"已收到{nome}支付的上述货款。","g:pago":"付款日期","rec:valor":"已付金额","rec:saldo":"剩余欠款","quitado":"已付清","f:Dinheiro":"现金","f:Cartão":"刷卡","f:Transferência":"银行转账",
   fardo:"大包",fardos:"大包",pct:"小包","d:PRE":"全黑","d:COL":"彩色带红","d:ROS":"彩色带粉",
@@ -1046,7 +1046,7 @@ const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.
 // O que vai em cada tipo de recibo (pedido, recebimento, pagamento à costureira): título, valor, grade e assinatura.
 // O robô do WhatsApp usa este MESMO código (scripts/extrair-recibo.js) para o recibo sair igual nos dois.
 const RSPEC={
- ped:(id,lang="pt")=>{const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),L=l=>tr(lang,l);return{lang,L:recL(lang),ext:extensoL(pedTotal(p),lang),tit:L("ped:tit"),num:p.id,valor:pedTotal(p),stamp:L("ped:stamp"),data:p.data,frase:tr(lang,"ped:frase",{nome:c.nome,parc:pagFrase(p,lang)}),grid:[[L("g:cli"),c.nome],[L("g:entregue"),fmtDL(p.data,lang)],[L("g:onde"),c.ponto||c.local||"—"],[L("g:pecas"),n0(pedPecas(p))]],itens:[...p.itens.map(i=>[itNomeL(i,lang),brl(itPac(i)*i.preco),i.un==="F"&&fardo(i.cod)?fdDescL(fardo(i.cod),i.qtd,lang):""]),...pagItens(p,lang)],total:pedTotal(p),ass:p.ass,quem:c.nome}},
+ ped:(id,lang="pt")=>{const p=S.ped.find(x=>x.id===id),c=cliente(p.cli),L=l=>tr(lang,l);return{lang,L:recL(lang),ext:extensoL(pedTotal(p),lang),tit:L("ped:tit"),num:p.id,valor:pedTotal(p),stamp:L("ped:stamp"),data:p.data,frase:tr(lang,"ped:frase",{nome:c.nome,parc:pagFrase(p,lang)}),grid:[[L("g:cli"),c.nome],[L("g:entregue"),fmtDL(p.data,lang)],[L("g:onde"),[c.local,c.ponto].map(x=>String(x||"").trim()).filter(Boolean).join(" · ")||"—"],[L("g:pecas"),n0(pedPecas(p))]],itens:[...p.itens.map(i=>[itNomeL(i,lang),brl(itPac(i)*i.preco),i.un==="F"&&fardo(i.cod)?fdDescL(fardo(i.cod),i.qtd,lang):""]),...pagItens(p,lang)],total:pedTotal(p),ass:p.ass,quem:c.nome}},
  rec:(id,lang="pt")=>{const r=S.rec.find(x=>x.id===id),c=cliente(r.cli),s=saldoCli(r.cli),L=l=>tr(lang,l);return{lang,L:recL(lang),ext:extensoL(r.valor,lang),tit:L("rec:tit"),num:r.id,valor:r.valor,stamp:L("rec:stamp"),data:r.data,frase:tr(lang,"rec:frase",{nome:c.nome}),grid:[[L("g:cli"),c.nome],[L("g:pago"),`${fmtDL(r.data,lang)} · ${formaL(r.forma,lang)}`]],itens:[[L("rec:valor"),brl(r.valor),""],[L("rec:saldo"),s>0.01?brl(s):L("quitado"),""]],ass:r.ass,quem:S.cfg.dono}},
  pagC:id=>{const p=S.pagC.find(x=>x.id===id),c=cos(p.cid),ls=S.lotes.filter(l=>l.cid===p.cid&&l.ret&&l.ret<=p.data).sort((a,b)=>a.ret<b.ret?1:-1).slice(0,3);return{tit:"Recibo de costura",num:p.id,valor:p.valor,stamp:"PAGO",data:p.data,frase:`${c.nome} recebeu de ${S.cfg.empresa} a quantia acima pela costura.`,grid:[["Costureira",c.nome],["Pago em",`${fmtD(p.data)} · ${p.forma}`]],itens:[...ls.map(l=>[`${mod(l.mod).curto} ${l.cor||""} · voltou ${fmtDc(l.ret)}`,`${n0(l.dev)} × ${brl(l.preco)}`,""]),["Saldo depois",brl(Math.max(0,saldoC(p.cid))),""]],ass:p.ass,quem:c.nome}},
  lote:id=>{const l=S.lotes.find(x=>x.id===id),c=cos(l.cid);return{tit:"Entrega de corte",num:l.id,big:n0(l.env)+" peças",sub:`${mod(l.mod).nome}${l.cor?" · "+l.cor:""}`,stamp:"CORTE",data:l.data,frase:`${c.nome} recebeu o corte abaixo para costurar.`,grid:[["Costureira",c.nome],["Entregue em",fmtD(l.data)]],itens:[["Costura por peça",brl(l.preco),""],["Valor se voltar tudo",brl(l.env*l.preco),""]],ass:l.ass,quem:c.nome}},
@@ -1061,9 +1061,16 @@ async function drawRecibo(sp){
  const fit=(t,max,size,w,f)=>{let z=size;c.font=`${w} ${z}px ${f}`;while(c.measureText(t).width>max&&z>14){z--;c.font=`${w} ${z}px ${f}`}return z};
  const hexL=(x,y,sz,cor=NAVY)=>{const k=sz/540;c.save();c.translate(x,y+sz*.03);c.scale(k,k);c.save();c.beginPath();c.moveTo(276.9,271.7);c.lineTo(-114.3,-183.2);c.lineTo(727.9,-123.9);c.closePath();c.clip();c.fillStyle=SUN;c.beginPath();c.arc(282.8,187.8,74,0,7);c.fill();c.restore();c.strokeStyle=SUN;c.lineWidth=22;c.lineCap="round";[[195.1, 148.7, 171.4, 138.1], [233.4, 105.5, 213.8, 72.9], [289.5, 92.0, 292.9, 44.1], [343.2, 113.2, 367.2, 83.7], [375.1, 161.4, 400.1, 154.2]].forEach(([a,b,d,e])=>{c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()});c.save();c.beginPath();c.moveTo(-80,0);c.lineTo(600,0);c.lineTo(600,440);c.quadraticCurveTo(256,350,-80,440);c.closePath();c.clip();c.transform(1,0,-0.14,1,61.6,0);c.fillStyle=cor;c.strokeStyle=cor;c.lineWidth=28;c.lineJoin="round";c.beginPath();[[40.0, 440.0], [151.0, 205.0], [256.0, 310.0], [361.0, 205.0], [472.0, 440.0], [414.0, 445.0], [347.0, 282.0], [276.0, 445.0], [236.0, 445.0], [165.0, 282.0], [98.0, 445.0]].forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.closePath();c.fill();c.stroke();c.restore();c.fillStyle=OR;c.beginPath();c.moveTo(10,468);c.quadraticCurveTo(230,368,506,446);c.quadraticCurveTo(250,416,10,468);c.fill();c.restore()};
  c.fillStyle=PAPER;c.fillRect(0,0,W,H);
- // cabeçalho
- hexL(X,58,70);c.fillStyle=NAVY;fit(sp.tit,560,40,"800",N);c.fillText(sp.tit,X+92,104);c.fillStyle=MUT;c.font=`600 20px ${T}`;c.fillText(S.cfg.empresa,X+92,134);
- c.font=`600 22px ${N}`;const RL=sp.L||recL("pt"),DL=sp.lang||"pt";const nn=RL.num+sp.num;c.fillText(nn,R-c.measureText(nn).width,100);c.font=`500 18px ${T}`;const dd=fmtDL(sp.data,DL);c.fillText(dd,R-c.measureText(dd).width,130);
+ // cabeçalho: a FÁBRICA é a dona do recibo (selo com as iniciais + nome grande + contato); o MadruGO só aparece pequeno no rodapé.
+ const RL=sp.L||recL("pt"),DL=sp.lang||"pt",emp=String(S.cfg.empresa||"").trim()||"—";
+ const ini=emp.split(/\s+/).filter(w=>/^[\p{L}\p{N}]/u.test(w)).slice(0,2).map(w=>[...w][0].toUpperCase()).join("")||"•";
+ c.fillStyle=NAVY;rr(X,48,84,84,22);c.fill();c.fillStyle=SUN;c.textAlign="center";fit(ini,64,40,"800",N);c.fillText(ini,X+42,104);c.textAlign="left";
+ c.fillStyle=NAVY;fit(emp,500,44,"800",N);c.fillText(emp,X+106,92);
+ const tel=digits(S.cfg.tel||""),telF=tel.length>=10?`(${tel.slice(0,2)}) ${tel.slice(2,-4)}-${tel.slice(-4)}`:tel;
+ const contato=[S.cfg.cidade,telF].map(x=>String(x||"").trim()).filter(Boolean).join("  ·  ");
+ if(contato){c.fillStyle=MUT;fit(contato,500,20,"600",T);c.fillText(contato,X+106,126)}
+ c.fillStyle=NAVY;fit(sp.tit,330,26,"800",N);c.fillText(sp.tit,R-c.measureText(sp.tit).width,78);
+ c.fillStyle=MUT;c.font=`600 21px ${N}`;const nn=RL.num+sp.num;c.fillText(nn,R-c.measureText(nn).width,108);c.font=`500 18px ${T}`;const dd=fmtDL(sp.data,DL);c.fillText(dd,R-c.measureText(dd).width,134);
  // bloco do valor
  const vy=168;c.fillStyle=NAVY;rr(X,vy,R-X,220,30);c.fill();c.fillStyle=OR;rr(X,vy+206,R-X,14,7);c.fill();c.fillStyle=NAVY;c.fillRect(X,vy+190,R-X,18);
  const big=sp.big||brl(sp.valor);c.fillStyle="#fff";fit(big,560,100,"800",N);c.fillText(big,X+40,vy+122);
@@ -1071,7 +1078,7 @@ async function drawRecibo(sp){
  c.font=`600 21px ${T}`;c.fillStyle="#c9d3ea";wrapTx(c,sp.big?sp.sub:sp.ext||extenso(sp.valor),X+40,vy+176,580,26);
  // carimbo
  {const cx=R-148,cy=vy+110,r=92;c.save();c.translate(cx,cy);c.rotate(-0.2);c.strokeStyle=SUN;c.fillStyle=SUN;c.lineWidth=6;c.beginPath();c.arc(0,0,r,0,7);c.stroke();c.lineWidth=2.5;c.beginPath();c.arc(0,0,r-13,0,7);c.stroke();
-  c.textAlign="center";fit(sp.stamp,136,46,"800",N);c.fillText(sp.stamp,0,16);c.font=`700 17px ${T}`;c.fillText(fmtDL(sp.data,DL),0,50);c.font=`800 14px ${T}`;if("letterSpacing" in c)c.letterSpacing="3px";c.fillText("MADRUGO",0,-40);if("letterSpacing" in c)c.letterSpacing="0px";c.textAlign="left";c.restore()}
+  c.textAlign="center";fit(sp.stamp,136,46,"800",N);c.fillText(sp.stamp,0,16);c.font=`700 17px ${T}`;c.fillText(fmtDL(sp.data,DL),0,50);c.font=`800 14px ${T}`;if("letterSpacing" in c)c.letterSpacing="3px";{const E=emp.toUpperCase(),w1=E.split(/\s+/)[0];let e=c.measureText(E).width<=124?E:w1;while(e.length>3&&c.measureText(e).width>124)e=e.slice(0,-1);c.fillText(e,0,-40)}if("letterSpacing" in c)c.letterSpacing="0px";c.textAlign="left";c.restore()}
  // frase
  let y=vy+220+64;c.fillStyle=INK;c.font=`500 29px ${T}`;y=wrapTx(c,sp.frase,X,y,R-X,40);
  // grade
@@ -1088,8 +1095,10 @@ async function drawRecibo(sp){
  if(sp.ass&&sp.ass.recebeu){const rx=X+568;lab(RL.recebeu||recL("pt").recebeu,rx,sy+24);c.fillStyle=INK;fit(sp.ass.recebeu,R-rx,26,"800",T);wrapTx(c,sp.ass.recebeu,rx,sy+58,R-rx,30)}
  // picote + rodapé azul
  const py=1258;c.fillStyle="#ece2d0";for(let x=0;x<=W;x+=36){c.beginPath();c.arc(x,py,9,0,7);c.fill()}c.fillStyle=NAVY;c.fillRect(0,py+18,W,H-py-18);
- {const t1=RL.feito,t2="MadruGO",t3=RL.slogan;c.font=`500 21px ${T}`;const w1=c.measureText(t1).width,w3=c.measureText(t3).width;c.font=`800 21px ${N}`;const w2=c.measureText(t2).width;const x0=(W-(34+w1+w2+w3))/2,yy=py+66;hexL(x0,yy-22,26,"#fff");
-  c.fillStyle="#a9b4cc";c.font=`500 21px ${T}`;c.fillText(t1,x0+34,yy);c.fillStyle="#fff";c.font=`800 21px ${N}`;c.fillText(t2,x0+34+w1,yy);c.fillStyle=SUN;c.font=`600 21px ${T}`;c.fillText(t3,x0+34+w1+w2,yy)}
+ {// rodapé: à esquerda o Pix da fábrica (é o que o cliente procura para pagar); à direita, pequeno, "feito com MadruGO".
+  const yy=py+64,t1=RL.feito,t2="MadruGO";c.font=`500 16px ${T}`;const w1=c.measureText(t1).width;c.font=`800 16px ${N}`;const w2=c.measureText(t2).width;const xr=R-(w1+w2);
+  c.fillStyle="#8d98b3";c.font=`500 16px ${T}`;c.fillText(t1,xr,yy);c.fillStyle="#c9d3ea";c.font=`800 16px ${N}`;c.fillText(t2,xr+w1,yy);hexL(xr-26,yy-16,18,"#fff");
+  const pix=String(S.cfg.pix||"").trim(),esq=pix?"Pix: "+pix:emp;c.fillStyle="#fff";fit(esq,xr-X-50,24,"700",T);c.fillText(esq,X,yy)}
  return cv}
 // Último recibo desenhado (canvas, nome do arquivo e imagem PNG), para copiar ou compartilhar.
 let RCV=null,RNM="recibo",RBLOB=null;
