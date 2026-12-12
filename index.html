@@ -123,7 +123,7 @@ button.row:active{transform:scale(.985)}
 .mTile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-height:100px;padding:14px;border-radius:16px;border:0;background:var(--plane);font:inherit;color:inherit;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 22%,transparent),0 2px 0 color-mix(in srgb,var(--ink) 12%,transparent);transition:transform .07s}
 .mTile:active{transform:scale(.97)}.mTile svg{width:28px;height:28px}.mTile b{font-size:16px;line-height:1.2}.mTile small{font-size:13.5px;color:var(--mute);line-height:1.3}
 </style>
-<header><h1><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="230" fill="#0E1A3A"/><g transform="translate(137 155) scale(1.4)"><defs><linearGradient id="solhd" gradientUnits="userSpaceOnUse" x1="0" y1="44" x2="0" y2="272"><stop offset="0" stop-color="#FFD83A"/><stop offset=".55" stop-color="#FFB800"/><stop offset="1" stop-color="#FF7A1F"/></linearGradient><linearGradient id="arcohd" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="500" y2="0"><stop offset="0" stop-color="#FF5A1F"/><stop offset="1" stop-color="#FFB800"/></linearGradient><clipPath id="vhd"><polygon points="276.9,271.7 -114.3,-183.2 727.9,-123.9"/></clipPath><clipPath id="bhd"><path d="M-80 0H600V440Q256 350 -80 440Z"/></clipPath><clipPath id="mmhd"><path d="M100 440L165 300L222 440Z M290 440L347 300L400 440Z" /></clipPath></defs><circle cx="282.8" cy="187.8" r="74" fill="url(#solhd)" clip-path="url(#vhd)"/><g stroke="url(#solhd)" stroke-width="22" stroke-linecap="round"><path d="M195.1 148.7L171.4 138.1"/><path d="M233.4 105.5L213.8 72.9"/><path d="M289.5 92.0L292.9 44.1"/><path d="M343.2 113.2L367.2 83.7"/><path d="M375.1 161.4L400.1 154.2"/></g><g clip-path="url(#bhd)"><g transform="matrix(1 0 -0.14 1 61.60000000000001 0)"><path d="M40 440L151 205L256 310L361 205L472 440L414 445L347 282L276 445L236 445L165 282L98 445Z" fill="#DCE3F7" stroke="#DCE3F7" stroke-width="28" stroke-linejoin="round"/><path d="M151 205L256 310L361 205L347 282L276 445L236 445L165 282Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="28" stroke-linejoin="round"/></g></g><path d="M10 468Q230 368 506 446Q250 416 10 468Z" fill="url(#arcohd)"/></g></svg><span class="marca" role="img" aria-label="MadruGO" style="font-style:italic">Madru<span style="color:#FFB800">GO</span></span></h1><span class="sync" id="sync"></span></header>
+<header><h1><svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="230" fill="#0E1A3A"/><g transform="translate(137 155) scale(1.4)"><defs><linearGradient id="solhd" gradientUnits="userSpaceOnUse" x1="0" y1="44" x2="0" y2="272"><stop offset="0" stop-color="#FFD83A"/><stop offset=".55" stop-color="#FFB800"/><stop offset="1" stop-color="#FF7A1F"/></linearGradient><linearGradient id="arcohd" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="500" y2="0"><stop offset="0" stop-color="#FF5A1F"/><stop offset="1" stop-color="#FFB800"/></linearGradient><clipPath id="vhd"><polygon points="276.9,271.7 -114.3,-183.2 727.9,-123.9"/></clipPath><clipPath id="bhd"><path d="M-80 0H600V440Q256 350 -80 440Z"/></clipPath><clipPath id="mmhd"><path d="M100 440L165 300L222 440Z M290 440L347 300L400 440Z" /></clipPath></defs><circle cx="282.8" cy="187.8" r="74" fill="url(#solhd)" clip-path="url(#vhd)"/><g stroke="url(#solhd)" stroke-width="22" stroke-linecap="round"><path d="M195.1 148.7L171.4 138.1"/><path d="M233.4 105.5L213.8 72.9"/><path d="M289.5 92.0L292.9 44.1"/><path d="M343.2 113.2L367.2 83.7"/><path d="M375.1 161.4L400.1 154.2"/></g><g clip-path="url(#bhd)"><g transform="matrix(1 0 -0.14 1 61.60000000000001 0)"><path d="M40 440L151 205L256 310L361 205L472 440L414 445L347 282L276 445L236 445L165 282L98 445Z" fill="#DCE3F7" stroke="#DCE3F7" stroke-width="28" stroke-linejoin="round"/><path d="M151 205L256 310L361 205L347 282L276 445L236 445L165 282Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="28" stroke-linejoin="round"/></g></g><path d="M10 468Q230 368 506 446Q250 416 10 468Z" fill="url(#arcohd)"/></g></svg><span class="marca" role="img" aria-label="MadruGO" style="font-style:italic">Madru<span style="color:#FFB800">GO</span></span></h1><span class="sync" id="sync" aria-live="polite"></span></header>
 <main><div class="wrapM">
   <section class="view on" id="v-inicio">
     <div class="hello" id="hello"></div>
@@ -231,8 +231,8 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:8px
   <button data-a="tab" data-v="vendas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16l-1.5 12h-13z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Vendas<span class="badge" id="bVen"></span></button>
   <button data-a="tab" data-v="mais"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Mais</button>
 </nav>
-<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
-<div class="toast" id="toast"><span id="toastT"></span><button id="toastB" hidden>Desfazer</button></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="phT"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastT"></span><button id="toastB" hidden>Desfazer</button></div>
 <div class="yay" id="yay"></div>
 
 <script>
@@ -359,7 +359,19 @@ const KEY="costuri_v1";let S,hist=[];
 try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
 if(!S||S.v!==2)S=SEED();
 // Grava S no aparelho (localStorage). No modo WhatsApp (dados do robô) não grava: é só leitura por enquanto.
-const save=()=>{if(NUVEM){$("#sync").textContent="Do WhatsApp · só leitura";toast("No modo WhatsApp, o que você muda aqui ainda não é salvo.");return}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}$("#sync").textContent="Salvo neste aparelho"};
+// Se o aparelho não deixar gravar (sem espaço, aba anônima), avisa na hora: nunca mostra "Salvo" sem ter salvo.
+let gravadoAqui=null;
+const save=()=>{if(NUVEM){$("#sync").textContent="Do WhatsApp · só leitura";toast("No modo WhatsApp, o que você muda aqui ainda não é salvo.");return}
+ try{const t=JSON.stringify(S);localStorage.setItem(KEY,t);gravadoAqui=t;$("#sync").textContent="Salvo neste aparelho"}
+ catch(e){$("#sync").textContent="⚠️ Não salvou";toast("Não consegui salvar: o aparelho está sem espaço ou numa aba anônima. Faça um Backup (em Mais) e libere espaço no aparelho.")}};
+// Outra aba (ou janela) mudou os dados: traz a versão nova pra cá, pra uma não apagar o que a outra fez.
+addEventListener("storage",e=>{if(e.key!==KEY||NUVEM||!e.newValue||e.newValue===gravadoAqui)return;try{const n=JSON.parse(e.newValue);if(!n||n.v!==2)return;S=n;gravadoAqui=e.newValue;hist=[];close();render();toast("Atualizei: você mexeu nos dados em outra aba.")}catch(x){}});
+// Chamada de rede com limite de tempo: se o robô não responder, para e avisa (em vez de ficar rodando pra sempre).
+const TEMPO_REDE=+(window.__TEMPO_REDE||15000);
+async function buscar(url,op={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),TEMPO_REDE);
+ try{return await fetch(url,{...op,signal:c.signal})}catch(e){throw c.signal.aborted?"tempo":"rede"}finally{clearTimeout(t)}}
+// Texto certo para cada tipo de falha (sessão vencida, arquivo grande, robô lento, sem internet).
+const erroMsg=e=>e===401?"Sua entrada venceu. Mande “link” pro MadruGO e toque no link de novo.":e===413?"Seus dados passaram do tamanho que o robô aceita de uma vez (arquivo grande demais). Me chama no WhatsApp que eu levo em partes.":e==="tempo"?"Demorou demais pra responder. O robô pode estar acordando: espere 30 segundos e tente de novo.":e==="link"?"Esse link já foi usado ou venceu. Mande “link” pro MadruGO e cole o novo.":typeof e==="number"&&e>=500?"O robô teve um problema agora. Tente de novo em 1 minuto.":"Não consegui conectar. Confira a internet e tente de novo.";
 /* ===== conta do WhatsApp (robô) =====
    O robô manda, depois do PIN, um link app.madrugo.com.br/#entrar=TOKEN&robo=URL.
    O app troca o token por uma sessão e lê os dados da conta. Os dados deste aparelho ficam guardados, intactos. */
@@ -374,18 +386,18 @@ async function nuvemEntrar(){
  const m=(location.hash||"").match(/^#entrar=([A-Za-z0-9_-]+)&robo=([^&]+)$/);if(!m)return;
  history.replaceState(null,"",location.pathname+location.search);
  const robo=decodeURIComponent(m[2]);if(!roboOk(robo)){toast("Link inválido.");return}
- try{const r=await fetch(robo+"/entrar/"+m[1],{method:"POST"});if(!r.ok)throw 0;const j=await r.json();localStorage.setItem(NKEY,JSON.stringify({robo,sessao:j.sessao}));nuvemNovo=true}
- catch(e){toast("Esse link já foi usado ou venceu. Peça outro: mande “link” pro MadruGO.")}
+ try{const r=await buscar(robo+"/entrar/"+m[1],{method:"POST"});if(!r.ok)throw 0;const j=await r.json();localStorage.setItem(NKEY,JSON.stringify({robo,sessao:j.sessao}));nuvemNovo=true}
+ catch(e){toast(e==="tempo"||e==="rede"?erroMsg(e):"Esse link já foi usado ou venceu. Peça outro: mande “link” pro MadruGO.")}
 }
 // Busca no robô os dados da conta do WhatsApp e passa a mostrá-los no lugar dos dados do aparelho.
 async function nuvemCarregar(){
  const n=nuvemLer();if(!n)return false;
  $("#sync").textContent="Buscando seus dados do WhatsApp…";
- try{const r=await fetch(n.robo+"/api/estado",{headers:{Authorization:"Bearer "+n.sessao}});
+ try{const r=await buscar(n.robo+"/api/estado",{headers:{Authorization:"Bearer "+n.sessao}});
   if(r.status===401){localStorage.removeItem(NKEY);toast("Sua entrada venceu. Mande “link” pro MadruGO pra entrar de novo.");return false}
   if(!r.ok)throw 0;const e=await r.json();if(!e||e.v!==2)throw 0;
   NUVEM=n;S=e;hist=[];$("#sync").textContent="Do WhatsApp · só leitura";return true}
- catch(e){$("#sync").textContent="";toast("Não consegui buscar seus dados agora. Mostrando os deste aparelho.");return false}
+ catch(e){$("#sync").textContent="";toast((e==="tempo"?"O robô demorou pra responder. ":"Não consegui buscar seus dados agora. ")+"Mostrando os deste aparelho. Toque em ↻ ou recarregue pra tentar de novo.");return false}
 }
 // Sai do modo WhatsApp e volta a mostrar os dados do aparelho.
 function nuvemSair(){localStorage.removeItem(NKEY);location.reload()}
@@ -397,7 +409,7 @@ const contagem=d=>({cli:(d.cli||[]).length,ped:(d.ped||[]).filter(p=>p.status!==
 // "1 cliente" / "3 clientes".
 const plural=(n,um,varios)=>n+" "+(n===1?um:varios);
 // Manda os dados deste aparelho para o robô juntar na conta do WhatsApp (sem apagar nem duplicar lá).
-async function levarPara(n){const r=await fetch(n.robo+"/api/importar",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+n.sessao},body:JSON.stringify(dadosAparelho())});if(!r.ok)throw r.status;return r.json()}
+async function levarPara(n){const r=await buscar(n.robo+"/api/importar",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+n.sessao},body:JSON.stringify(dadosAparelho())});if(!r.ok)throw r.status;return r.json()}
 // Frase de resultado depois de levar os dados ("Levei 12 clientes, 30 vendas…").
 function levouMsg(j){return j.clientes||j.vendas||j.pagamentos||j.lancamentos?`Levei ${plural(j.clientes,"cliente","clientes")}, ${plural(j.vendas,"venda","vendas")}, ${plural(j.pagamentos,"pagamento","pagamentos")} e ${plural(j.lancamentos||0,"lançamento do caixa","lançamentos do caixa")}.`:"Já estava tudo lá. Nada novo pra levar."}
 // Abre a janela que oferece levar os dados do aparelho pro WhatsApp. Devolve false se não houver nada para levar.
@@ -405,14 +417,14 @@ function ofertaLevar(){const c=contagem(dadosAparelho());if(!c.cli&&!c.ped&&!c.r
  open(head("Levar seus dados pro WhatsApp",`Neste aparelho tem ${plural(c.cli,"cliente","clientes")}, ${plural(c.ped,"venda","vendas")} e ${plural(c.rec,"pagamento","pagamentos")}.`)+`<p>Levo tudo pra sua conta do MadruGO no WhatsApp. Aí o robô já conhece seus clientes, seus preços e quem te deve.</p><p class="muted">Nada é apagado daqui. Se você levar de novo, o que já foi não entra duas vezes.</p><div class="wrap" style="margin-top:14px"><button class="btn pri" data-a="levar">Levar meus dados</button><button class="btn" data-a="close">Agora não</button></div><div class="err" id="lvE"></div>`);return true}
 // Botão "Levar meus dados" quando já está conectado ao WhatsApp: leva, recarrega e mostra o resultado.
 async function levar(b){b.disabled=true;b.textContent="Levando…";try{const j=await levarPara(NUVEM);await nuvemCarregar();render();close();yay("Pronto ✅",levouMsg(j))}
- catch(e){b.disabled=false;b.textContent="Levar meus dados";$("#lvE").textContent=e===401?"Sua entrada venceu. Mande “link” pro MadruGO e toque no link de novo.":"Não consegui levar agora. Confira a internet e tente de novo."}}
+ catch(e){b.disabled=false;b.textContent="Levar meus dados";$("#lvE").textContent=erroMsg(e)}}
 // Para quem ainda não entrou: lê o link colado, abre a sessão, leva os dados e passa a mostrar o WhatsApp.
 async function levarComLink(b){const m=String($("#lvLink").value||"").match(/#entrar=([A-Za-z0-9_-]+)&robo=([^&\s]+)/),robo=m&&decodeURIComponent(m[2]);
  if(!m||!roboOk(robo)){$("#lvE").textContent="Cole o link inteiro que o MadruGO mandou no WhatsApp.";return}
  b.disabled=true;b.textContent="Levando…";
- try{const r=await fetch(robo+"/entrar/"+m[1],{method:"POST"});if(!r.ok)throw "link";const n={robo,sessao:(await r.json()).sessao};
+ try{const r=await buscar(robo+"/entrar/"+m[1],{method:"POST"});if(!r.ok)throw "link";const n={robo,sessao:(await r.json()).sessao};
   const j=await levarPara(n);localStorage.setItem(NKEY,JSON.stringify(n));await nuvemCarregar();render();close();yay("Pronto ✅",levouMsg(j))}
- catch(e){b.disabled=false;b.textContent="Levar meus dados";$("#lvE").textContent=e==="link"?"Esse link já foi usado ou venceu. Mande “link” pro MadruGO e cole o novo.":"Não consegui levar agora. Confira a internet e tente de novo."}}
+ catch(e){b.disabled=false;b.textContent="Levar meus dados";$("#lvE").textContent=erroMsg(e)}}
 // Tela "Entrar com o WhatsApp" (ou "Conectado"), com o passo a passo e a opção de levar os dados.
 function nuvemTela(){open(head(NUVEM?"Conectado ao WhatsApp":"Entrar com o WhatsApp",NUVEM?"Você está vendo o que anotou pelo robô.":"Veja aqui o que você anotou pelo robô do MadruGO.")+(NUVEM
  ?`<p class="muted">Por enquanto é só para ver. O que você muda aqui ainda não é salvo. Os dados que já estavam neste aparelho continuam guardados.</p><div class="wrap" style="margin-top:14px"><button class="btn pri" data-a="ofertaLevar">Levar os dados deste aparelho pro WhatsApp</button><button class="btn" data-a="nuvemSair">Sair e voltar aos dados deste aparelho</button></div>`
@@ -594,11 +606,11 @@ let _rid=0;function rotular(root){root.querySelectorAll("label:not([for])").forE
  root.querySelectorAll("input:not([type=hidden]),select,textarea").forEach(c=>{if((c.labels&&c.labels.length)||c.getAttribute("aria-label"))return;const lb=c.closest("div")&&c.closest("div").querySelector("label");const t=(lb&&lb.textContent)||c.placeholder||c.name||"";if(t.trim())c.setAttribute("aria-label",t.trim())})}
 try{let pend=0;new MutationObserver(()=>{if(pend)return;pend=1;queueMicrotask(()=>{pend=0;rotular(document.body)})}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
 // Abre a janela de baixo (sheet) com o HTML dado e põe o cursor no primeiro campo (no computador).
-const open=h=>{$("#panel").innerHTML=h;$("#sheet").classList.add("on");$("#panel").scrollTop=0;const f=$("#panel input:not([type=hidden]),#panel select");if(f&&matchMedia("(hover:hover)").matches)f.focus()};
+const open=h=>{if(NUVEM&&/<form/.test(h))h=h.replace(/<form/,'<p class="err" role="alert">Modo WhatsApp: o que você mudar aqui não fica salvo. Pra anotar, mande pro robô.</p><form');$("#panel").innerHTML=h;$$("#panel .err").forEach(e=>e.setAttribute("aria-live","polite"));$("#sheet").classList.add("on");$("#panel").scrollTop=0;const f=$("#panel input:not([type=hidden]),#panel select");if(f&&matchMedia("(hover:hover)").matches)f.focus()};
 // Fecha a janela de baixo.
 const close=()=>$("#sheet").classList.remove("on");
 // Cabeçalho padrão das janelas: título, subtítulo e botão de fechar.
-const head=(t,sub)=>`<div class="ph"><div><h2>${esc(t)}</h2>${sub?`<p class="hint" style="margin:0">${sub}</p>`:""}</div><button class="x" data-a="close" aria-label="Fechar">✕</button></div>`;
+const head=(t,sub)=>`<div class="ph"><div><h2 id="phT">${esc(t)}</h2>${sub?`<p class="hint" style="margin:0">${sub}</p>`:""}</div><button class="x" data-a="close" aria-label="Fechar">✕</button></div>`;
 // Monta as opções de um <select>, marcando a escolhida.
 const opts=(arr,sel,f)=>arr.map(x=>{const[v,l]=f(x);return`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(l)}</option>`}).join("");
 // Depois de uma mudança: salva, redesenha a tela, fecha a janela e avisa (toast ou comemoração).
@@ -992,13 +1004,21 @@ function fPedido(cid){const e=estq();const ts=S.tipos.filter(t=>t.ativo),fs=S.fa
   pagPrev(f,tot);
   const cl=cliente(f.cli.value);if(cl.limite&&saldoCli(cl.id)+rest>cl.limite)falta.push(`limite de fiado de ${cl.nome.split(" ")[0]} (${brl(cl.limite)}) vai estourar: ficaria ${brl(saldoCli(cl.id)+rest)}`);
   $("#peC").innerHTML=`Total <b>${brl(tot)}</b> · ${n0(its.reduce((s,i)=>s+itPac(i),0))} pacotes · ${n0(its.reduce((s,i)=>s+itPecas(i),0))} peças${pg<tot?` · fica devendo <b>${brl(tot-pg)}</b>`:" · quitado"}`;$("#peE").textContent=falta.length?"Atenção: "+falta.join("; ")+". Dá para salvar mesmo assim.":""};
- f.oninput=up;f.addEventListener("change",ev=>{if(ev.target.dataset.f==="cod"){const r=ev.target.closest(".it");const[u,c]=ev.target.value.split(":"),x=u==="F"?fardo(c):tipo(c);r.querySelector("[data-f=p]").value=mod(x.mod).preco||""}up()});up();
+ // Rascunho: o pedido pela metade fica guardado no aparelho (some ao salvar). Fechou sem querer ou a bateria acabou? Volta aqui.
+ const RK="madrugo_rascunho_ped",rasc=()=>{if(NUVEM)return;try{localStorage.setItem(RK,JSON.stringify({em:Date.now(),cli:f.cli.value,data:f.data.value,frete:f.frete.value,obs:f.obs.value,its:$$("#its .it").map(r=>[r.querySelector("[data-f=cod]").value,r.querySelector("[data-f=q]").value,r.querySelector("[data-f=p]").value])}))}catch(e){}};
+ if(!cid&&!NUVEM){let r=null;try{r=JSON.parse(localStorage.getItem(RK)||"null")}catch(e){}
+  if(r&&Date.now()-r.em<864e5&&S.cli.some(c=>c.id===r.cli)){f.cli.value=r.cli;f.data.value=r.data;f.frete.value=r.frete;f.obs.value=r.obs;
+   if(r.its.length){$("#its").innerHTML=r.its.map(([c,q,p])=>line(c,q,p)).join("")}
+   f.insertAdjacentHTML("afterbegin",`<p class="hint" role="status" id="peR">📝 Recuperei o rascunho deste pedido. <button type="button" class="btn sm" id="peRL">Começar do zero</button></p>`);
+   $("#peRL").onclick=()=>{try{localStorage.removeItem(RK)}catch(e){}close();fPedido()}}}
+ f.oninput=()=>{up();rasc()};f.addEventListener("change",ev=>{if(ev.target.dataset.f==="cod"){const r=ev.target.closest(".it");const[u,c]=ev.target.value.split(":"),x=u==="F"?fardo(c):tipo(c);r.querySelector("[data-f=p]").value=mod(x.mod).preco||""}up();rasc()});up();
  f.onsubmit=ev=>{ev.preventDefault();const its=read();if(!its.length)return;snap();const p={id:nid(S.ped,"P"),data:f.data.value,cli:f.cli.value,itens:its,status:"Entregue",frete:+f.frete.value||0,obs:f.obs.value.trim()};const pg0=pagMonta(f,p);S.ped.push(p);
   if(S.cfg.estqVenda!==false)its.forEach(i=>{const ee=estq();if(i.un==="F"){const tem=Math.max(0,Math.min(i.qtd,ee["F|"+i.cod]||0)),rest=i.qtd-tem,fd=fardo(i.cod);if(tem)S.mov.push({data:p.data,k:"F|"+i.cod,q:-tem,op:"Venda",ref:p.id});if(rest)Object.entries(fd.comp).forEach(([c,n])=>S.mov.push({data:p.data,k:"P|"+c,q:-n*rest,op:"Venda (montou o fardo)",ref:p.id}));return}
    let pk=Math.max(0,ee["P|"+i.cod]||0);while(pk<i.qtd){const fd=S.fardos.filter(x=>x.comp[i.cod]&&(estq()["F|"+x.cod]||0)>0).sort((a,b)=>b.comp[i.cod]-a.comp[i.cod])[0];if(!fd)break;S.mov.push({data:p.data,k:"F|"+fd.cod,q:-1,op:"Abrir fardo",ref:p.id});Object.entries(fd.comp).forEach(([c,n])=>S.mov.push({data:p.data,k:"P|"+c,q:n,op:"Abrir fardo",ref:p.id}));pk+=fd.comp[i.cod]}
    S.mov.push({data:p.data,k:"P|"+i.cod,q:-i.qtd,op:"Venda",ref:p.id})});
   pagEntrada(f,p,pg0);
   if(p.frete)S.fretes.push({id:nid(S.fretes,"T"),data:p.data,ref:p.id,desc:"Entrega "+cliente(p.cli).nome,km:0,valor:p.frete});
+  try{localStorage.removeItem(RK)}catch(e){}
   S.demo=false;save();render();pedSheet(p.id,true)};
 }
 // Janela de um pedido: itens, total, pagamento, recibo e ações.
