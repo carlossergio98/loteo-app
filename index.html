@@ -127,6 +127,7 @@ button.row:active{transform:scale(.985)}
 <main><div class="wrapM">
   <section class="view on" id="v-inicio">
     <div class="hello" id="hello"></div>
+    <div id="contaAv"></div>
     <div id="saude"></div>
     <div class="hero">
       <div class="htop"><div class="ring" id="hRing"><div><b id="hPct">0%</b><span>da meta</span></div></div>
@@ -361,14 +362,15 @@ if(!S||S.v!==2)S=SEED();
 // Grava S no aparelho (localStorage). No modo WhatsApp (dados do robô) não grava: é só leitura por enquanto.
 // Se o aparelho não deixar gravar (sem espaço, aba anônima), avisa na hora: nunca mostra "Salvo" sem ter salvo.
 let gravadoAqui=null;
-const save=()=>{if(NUVEM){$("#sync").textContent="Do WhatsApp · só leitura";toast("No modo WhatsApp, o que você muda aqui ainda não é salvo.");return}
+const save=()=>{if(CONTA&&!NUVEM){contaSalva();return}
+ if(NUVEM){$("#sync").textContent="Do WhatsApp · só leitura";toast("No modo WhatsApp, o que você muda aqui ainda não é salvo.");return}
  try{const t=JSON.stringify(S);localStorage.setItem(KEY,t);gravadoAqui=t;$("#sync").textContent="Salvo neste aparelho"}
  catch(e){$("#sync").textContent="⚠️ Não salvou";toast("Não consegui salvar: o aparelho está sem espaço ou numa aba anônima. Faça um Backup (em Mais) e libere espaço no aparelho.")}};
 // Outra aba (ou janela) mudou os dados: traz a versão nova pra cá, pra uma não apagar o que a outra fez.
-addEventListener("storage",e=>{if(e.key!==KEY||NUVEM||!e.newValue||e.newValue===gravadoAqui)return;try{const n=JSON.parse(e.newValue);if(!n||n.v!==2)return;S=n;gravadoAqui=e.newValue;hist=[];close();render();toast("Atualizei: você mexeu nos dados em outra aba.")}catch(x){}});
+addEventListener("storage",e=>{if(e.key!==KEY||NUVEM||CONTA||!e.newValue||e.newValue===gravadoAqui)return;try{const n=JSON.parse(e.newValue);if(!n||n.v!==2)return;S=n;gravadoAqui=e.newValue;hist=[];close();render();toast("Atualizei: você mexeu nos dados em outra aba.")}catch(x){}});
 // Chamada de rede com limite de tempo: se o robô não responder, para e avisa (em vez de ficar rodando pra sempre).
-const TEMPO_REDE=+(window.__TEMPO_REDE||15000);
-async function buscar(url,op={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),TEMPO_REDE);
+const TEMPO_REDE=+(window.__TEMPO_REDE||75000);
+async function buscar(url,op={},ms=TEMPO_REDE){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  try{return await fetch(url,{...op,signal:c.signal})}catch(e){throw c.signal.aborted?"tempo":"rede"}finally{clearTimeout(t)}}
 // Texto certo para cada tipo de falha (sessão vencida, arquivo grande, robô lento, sem internet).
 const erroMsg=e=>e===401?"Sua entrada venceu. Mande “link” pro MadruGO e toque no link de novo.":e===413?"Seus dados passaram do tamanho que o robô aceita de uma vez (arquivo grande demais). Me chama no WhatsApp que eu levo em partes.":e==="tempo"?"Demorou demais pra responder. O robô pode estar acordando: espere 30 segundos e tente de novo.":e==="link"?"Esse link já foi usado ou venceu. Mande “link” pro MadruGO e cole o novo.":typeof e==="number"&&e>=500?"O robô teve um problema agora. Tente de novo em 1 minuto.":"Não consegui conectar. Confira a internet e tente de novo.";
@@ -403,7 +405,7 @@ async function nuvemCarregar(){
 function nuvemSair(){localStorage.removeItem(NKEY);location.reload()}
 /* Levar pro WhatsApp o que já está cadastrado neste aparelho (o robô junta sem apagar e sem duplicar). */
 // O que está salvo neste aparelho (ou a planilha de partida), mesmo quando a tela está mostrando os dados do WhatsApp.
-const dadosAparelho=()=>{let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}return d&&d.v===2?d:SEED()};
+const dadosAparelho=()=>{if(CONTA)try{const c=JSON.parse(lerK(CS));if(c)return c}catch(e){}let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}return d&&d.v===2?d:SEED()};
 // Quantos clientes, vendas (sem as canceladas) e pagamentos existem num conjunto de dados.
 const contagem=d=>({cli:(d.cli||[]).length,ped:(d.ped||[]).filter(p=>p.status!=="Cancelado").length,rec:(d.rec||[]).length});
 // "1 cliente" / "3 clientes".
@@ -460,6 +462,138 @@ function juntar(d){
  (D.mov||[]).forEach(m=>{m.ref=mp(m.ref);if(typeof m.k==="string")m.k=m.k.split("|").map(mp).join("|");if(!S.mov.some(y=>sig(y)===sig(m))){S.mov.push(m);n++}});
  if(D.dias)S.dias={...D.dias,...(S.dias||{})};
  return n}
+
+/* ===== minha conta (e-mail e senha) =====
+   Com a conta, tudo o que você cadastra vai pra nuvem e aparece igual no Safari, no ícone da tela inicial e no computador.
+   O app abre na hora com a última cópia guardada no aparelho (CS) e conversa com o servidor por trás.
+   CONTA = {robo, sessao, conta, email, rev, sujo}; BASE = texto da última versão que o servidor confirmou. */
+const CK="madrugo_conta",CS="madrugo_conta_dados",CB="madrugo_conta_base",CL="madrugo_conta_levado";
+const SRV=window.__ROBO||"https://madrugo-robo.onrender.com",ESPERA_SRV=+(window.__TEMPO_REDE||75000);
+const lerK=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const poeK=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}};
+let CONTA=null,BASE=null,contaMsg="",enviando=false,buscandoC=false,tEnvio=0;
+const contaMeta=()=>poeK(CK,JSON.stringify(CONTA));
+const sheetOn=()=>$("#sheet").classList.contains("on");
+// Texto do topo enquanto a conta está ligada.
+const contaSync=m=>{if(m!==undefined)contaMsg=m;if(CONTA&&!NUVEM)$("#sync").textContent=contaMsg||(CONTA.sujo?"Salvo aqui · falta enviar":"Salvo na sua conta ✓")};
+// Mostra um estado novo na tela (os "desfazer" antigos não valem mais para ele).
+const contaMostra=d=>{S=d;hist=[];render()};
+// Tem alguma coisa cadastrada aqui (e não só os modelos de partida)?
+const temDados=d=>!!d&&["cli","ped","rec","lotes","pagC","lanc","cost","fretes","mov"].some(k=>(d[k]||[]).length);
+// O que está guardado neste aparelho fora da conta (null se nada). Não olha a planilha de partida.
+const soltos=()=>{try{const d=JSON.parse(lerK(KEY)||"null");return d&&d.v===2&&temDados(d)?d:null}catch(e){return null}};
+/* Junta o que mudou aqui (meu) com o que mudou em outro aparelho (deles), a partir da última versão em comum (base).
+   Item novo dos dois lados fica; código repetido ganha número novo e as ligações acompanham; no mesmo item vale campo a campo. */
+function fundir(base,meu,deles){
+ const cp=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x)),est=x=>x&&typeof x==="object"?Array.isArray(x)?x.map(est):Object.keys(x).sort().map(k=>[k,est(x[k])]):x,sg=x=>JSON.stringify(est(x)),ig=(a,b)=>sg(a)===sg(b);
+ const PRE={cli:["C",4],cost:["c",1],ins:["I",4],lotes:["L",4],ped:["P",4],rec:["R",4],pagC:["PC",4],fretes:["T",4],lanc:["X",4],comp:["CP",4],modelos:["m",1]},SOMA=["est","dev","def"];
+ const A=cp(meu),R=cp(deles),B=cp(base)||cp({cfg:deles.cfg,modelos:deles.modelos,tipos:deles.tipos,fardos:deles.fardos,ins:deles.ins}),M={},chave=x=>x&&typeof x==="object"&&!Array.isArray(x)?x.id!==undefined?"id":x.cod!==undefined?"cod":null:null;
+ const ehL=k=>[A[k],R[k],B[k]].some(Array.isArray),campo=k=>{for(const l of [A[k],R[k],B[k]])if(Array.isArray(l)&&l.length)return chave(l[0]);return null};
+ const ks=[...new Set([...Object.keys(A),...Object.keys(R)])];
+ const troca=v=>typeof v==="string"?v.replace(/\b[A-Za-z]{1,2}\d{1,6}\b/g,w=>M[w]||w):Array.isArray(v)?v.map(troca):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,troca(x)])):v;
+ // 1) códigos novos iguais nos dois aparelhos para coisas diferentes: o daqui muda de número.
+ // Repete até parar: um pedido só se mostra diferente depois que o cliente dele mudou de número.
+ for(let n=-1;n!==Object.keys(M).length;){n=Object.keys(M).length;ks.filter(k=>ehL(k)&&PRE[k]&&campo(k)==="id").forEach(k=>{const b=new Set((B[k]||[]).map(x=>x.id)),todos=[...(R[k]||[]),...(A[k]||[]),...Object.values(M).filter(v=>v.replace(/\d+/,"")===PRE[k][0]).map(id=>({id}))];
+  (A[k]||[]).forEach(x=>{if(b.has(x.id)||M[x.id])return;const y=(R[k]||[]).find(z=>z.id===x.id);if(!y||ig(troca(x),y))return;const v=nid(todos,...PRE[k]);todos.push({id:v});M[x.id]=v})})}
+ const campos=(b,a,r)=>{const o={...r};new Set([...Object.keys(a),...Object.keys(b)]).forEach(f=>{if(ig(a[f],b[f]))return;if(a[f]===undefined)delete o[f];else o[f]=SOMA.includes(f)&&typeof a[f]==="number"&&typeof r[f]==="number"?Math.round((r[f]+a[f]-(+b[f]||0))*1e4)/1e4:a[f]});return o};
+ ks.forEach(k=>{
+  if(ehL(k)){const c=campo(k),b=B[k]||[],a=A[k]||[],r=R[k]=R[k]||[];
+   if(c){const mB=new Map(b.map(x=>[x[c],x])),mA=new Map(a.map(x=>[x[c],x]));
+    a.forEach(x=>{const v=mB.get(x[c]),i=r.findIndex(y=>y[c]===x[c]);
+     if(!v){const t=troca(x);if(!r.some(y=>y[c]===t[c]))r.push(t);return}
+     if(ig(x,v))return;const t=Object.keys(M).length?troca(x):x;if(i<0)r.push(t);else r[i]=campos(v,t,r[i])});
+    R[k]=r.filter(y=>!(mB.has(y[c])&&!mA.has(y[c])&&ig(y,mB.get(y[c]))))}
+   else{ // sem código (movimentos de estoque): o que entrou aqui entra lá; o que saiu daqui sai de lá.
+    const resto=b.map(sg);a.forEach(x=>{const i=resto.indexOf(sg(x));if(i>=0)resto.splice(i,1);else r.push(troca(x))});
+    resto.forEach(s=>{const i=r.findIndex(y=>sg(y)===s);if(i>=0)r.splice(i,1)})}
+   return}
+  if(ig(A[k],B[k]))return;
+  if(A[k]&&typeof A[k]==="object"&&R[k]&&typeof R[k]==="object")R[k]=campos(B[k]||{},A[k],R[k]);else if(A[k]!==undefined)R[k]=A[k]});
+ return R}
+// Grava no aparelho e agenda o envio pra conta.
+function contaSalva(){const ok=poeK(CS,JSON.stringify(S));CONTA.sujo=true;contaMeta();contaSync(ok?"Salvando…":"⚠️ Aparelho sem espaço · enviando pra conta");contaAgenda(600)}
+const contaAgenda=ms=>{clearTimeout(tEnvio);tEnvio=setTimeout(contaEnvia,ms)};
+const contaCab=()=>({"Content-Type":"application/json",Authorization:"Bearer "+CONTA.sessao});
+// A entrada venceu: os dados continuam aqui; só pede a senha de novo.
+function contaVenceu(){CONTA.sessao="";contaMeta();contaSync("Salvo aqui · entre de novo na conta");if(!sheetOn())contaTela("entrar","Sua entrada venceu. Seus dados continuam aqui; entre de novo para enviar.")}
+// Manda o que mudou. Se outro aparelho gravou antes, junta os dois lados e manda de novo.
+async function contaEnvia(){
+ if(!CONTA||NUVEM||!CONTA.sessao||!CONTA.sujo)return;if(enviando){contaAgenda(600);return}
+ enviando=true;const quem=CONTA.conta,txt=JSON.stringify(S);let espera=0;
+ try{const r=await buscar(CONTA.robo+"/api/dados",{method:"POST",headers:contaCab(),body:`{"rev":${Math.max(0,CONTA.rev)},"dados":${txt}}`},ESPERA_SRV);
+  if(!CONTA||CONTA.conta!==quem)return;
+  if(r.ok){const j=await r.json();CONTA.rev=j.rev;BASE=txt;poeK(CB,txt);CONTA.sujo=JSON.stringify(S)!==txt;contaMeta();contaSync("");if(CONTA.sujo)espera=600}
+  else if(r.status===409){const j=await r.json();
+   if(sheetOn()){contaSync("Salvo aqui · junto com o outro aparelho ao fechar esta janela");espera=1500} // não troca os dados embaixo de um formulário aberto
+   else{const n=j.dados?fundir(BASE?JSON.parse(BASE):null,S,j.dados):S;BASE=j.dados?JSON.stringify(j.dados):null;poeK(CB,BASE);CONTA.rev=j.rev;contaMostra(n);poeK(CS,JSON.stringify(S));contaMeta();espera=50}}
+  else if(r.status===401)contaVenceu();
+  else if(r.status===413)contaSync("⚠️ Dados grandes demais para enviar · salvos só aqui");
+  else throw r.status}
+ catch(e){contaSync("Salvo aqui · envio quando conectar");espera=15000}
+ finally{enviando=false;if(espera)contaAgenda(espera)}}
+// Busca o que mudou em outro aparelho. Nunca troca os dados com mudança por enviar ou janela aberta.
+async function contaBusca(){
+ if(!CONTA||NUVEM||!CONTA.sessao||buscandoC)return;if(CONTA.sujo){contaEnvia();return}
+ buscandoC=true;const quem=CONTA.conta;
+ try{const r=await buscar(CONTA.robo+"/api/dados?rev="+CONTA.rev,{headers:contaCab()},ESPERA_SRV);
+  if(!CONTA||CONTA.conta!==quem)return;
+  if(r.status===401){contaVenceu();return}if(!r.ok)throw r.status;
+  const j=await r.json();if(j.sessao)CONTA.sessao=j.sessao;
+  if(!j.igual&&j.dados&&j.rev>CONTA.rev&&!CONTA.sujo&&!enviando&&!sheetOn()){BASE=JSON.stringify(j.dados);CONTA.rev=j.rev;poeK(CB,BASE);poeK(CS,BASE);contaMostra(j.dados)}
+  contaMeta();contaSync("")}
+ catch(e){contaSync("Sem conexão · mostrando a última cópia")}
+ finally{buscandoC=false}}
+// Ao abrir: se este aparelho já está numa conta, mostra a cópia guardada na hora.
+function contaAbre(){let c=null;try{c=JSON.parse(lerK(CK)||"null")}catch(e){}if(!c||!c.conta||!roboOk(c.robo))return false;
+ let d=null;try{d=JSON.parse(lerK(CS)||"null")}catch(e){}
+ CONTA=c;BASE=lerK(CB);
+ if(d&&d.v===2)S=d;else{S=SEED();CONTA.rev=-1;CONTA.sujo=false;BASE=null} // cópia perdida: busca tudo de novo
+ hist=[];return true}
+// Tela "Minha conta": criar, entrar ou ver a situação.
+function contaTela(modo,aviso){
+ if(CONTA&&CONTA.sessao&&modo!=="entrar"){open(head("Minha conta",esc(CONTA.email))+`<p>${CONTA.sujo?"Tem mudança salva aqui que ainda falta enviar. O app envia sozinho quando conectar.":"Tudo salvo na sua conta. Entre com o mesmo e-mail em outro aparelho e aparece igual."}</p>${soltos()&&lerK(CL)!==CONTA.conta?`<p>Neste aparelho ainda tem dados de fora da conta.</p><div class="wrap"><button class="btn pri" data-a="contaLevar">Juntar esses dados na conta</button></div>`:""}<div class="wrap" style="margin-top:14px"><button class="btn" data-a="contaSair">Sair da conta neste aparelho</button></div><div class="err" id="ctE"></div>`);return}
+ const cria=modo==="criar",s=soltos(),c=s&&contagem(s);
+ open(head(cria?"Criar minha conta":"Entrar na minha conta",cria?"Seus dados salvos na nuvem, em qualquer aparelho.":"Use o e-mail e a senha da sua conta MadruGO.")+(aviso?`<p class="err" role="alert">${esc(aviso)}</p>`:"")+
+ `<form id="fCt">${cria?`<label>Nome da fábrica</label><input name="nome" maxlength="80" autocomplete="organization" value="${esc(s&&s.cfg&&s.cfg.empresa!=="MadruGO"&&s.cfg.empresa||"")}">`:""}<label>E-mail</label><input name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(CONTA?CONTA.email:"")}"><label>Senha${cria?" (pelo menos 8 caracteres)":""}</label><input name="senha" type="password" required ${cria?'minlength="8" ':""}maxlength="200" autocomplete="${cria?"new-password":"current-password"}">
+ <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" name="ver" style="width:22px;min-height:22px"> Mostrar a senha</label>
+ ${cria&&c?`<p class="hint">Vou levar o que está neste aparelho: ${plural(c.cli,"cliente","clientes")}, ${plural(c.ped,"venda","vendas")} e ${plural(c.rec,"pagamento","pagamentos")}. Nada é apagado daqui.</p>`:""}
+ ${cria?`<p class="hint">Guarde bem a senha. Ao criar, você aceita os <a href="https://madrugo.com.br/termos" target="_blank" rel="noopener">termos</a> e a <a href="https://madrugo.com.br/privacidade" target="_blank" rel="noopener">privacidade</a>.</p>`:""}
+ <button class="btn pri full" type="submit" style="margin-top:14px">${cria?"Criar conta":"Entrar"}</button><div class="err" id="ctE"></div></form><div class="wrap" style="margin-top:12px"><button class="btn" data-a="conta" data-v="${cria?"entrar":"criar"}">${cria?"Já tenho conta":"Criar uma conta"}</button></div>`);
+ const f=$("#fCt");f.ver.onchange=()=>f.senha.type=f.ver.checked?"text":"password";
+ f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector("[type=submit]"),t=b.textContent;b.disabled=true;b.textContent="Conectando…";$("#ctE").textContent="";
+  const lento=setTimeout(()=>{b.textContent="Acordando o servidor, até 1 minuto…"},4000);
+  try{await contaEntra(cria,{email:f.email.value.trim(),senha:f.senha.value,...(cria?{nome:f.nome.value.trim()}:{})})}
+  catch(e){const el=$("#ctE");if(el)el.textContent=e==="outra"?`Tem mudança da conta ${CONTA.email} que ainda não foi enviada. Entre nela primeiro.`:e===401?"E-mail ou senha não conferem.":e===409?"Já existe uma conta com esse e-mail. Toque em “Já tenho conta”.":e===429?"Muitas tentativas. Espere 15 minutos e tente de novo.":e===400?"Confira o e-mail e use uma senha de pelo menos 8 caracteres.":e==="tempo"?"O servidor demorou demais. Tente de novo agora: ele já deve ter acordado.":e==="rede"?"Não consegui conectar. Confira a internet e tente de novo.":"O servidor teve um problema. Tente de novo em 1 minuto."}
+  finally{clearTimeout(lento);b.disabled=false;b.textContent=t}}}
+// Cria ou entra e liga este aparelho na conta. Só troca o que está na tela depois que tudo deu certo.
+async function contaEntra(cria,corpo){
+ const r=await buscar(SRV+"/api/conta/"+(cria?"criar":"entrar"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)},ESPERA_SRV);if(!r.ok)throw r.status;
+ const j=await r.json();
+ if(CONTA&&CONTA.conta===j.conta){CONTA.sessao=j.sessao;contaMeta();close();toast("Você entrou de novo.");contaSync("");contaBusca();return} // entrada vencida: segue com a cópia daqui
+ if(CONTA&&CONTA.sujo)throw "outra";
+ const g=await buscar(SRV+"/api/dados",{headers:{Authorization:"Bearer "+j.sessao}},ESPERA_SRV);if(!g.ok)throw g.status===401?500:g.status;
+ const d=await g.json(),s=soltos(),vazia=!temDados(d.dados);
+ CONTA={robo:SRV,sessao:j.sessao,conta:j.conta,email:j.email,rev:d.rev,sujo:false};BASE=d.dados?JSON.stringify(d.dados):null;NUVEM=null;
+ const levar=vazia&&s;contaMostra(levar?s:d.dados||SEED());if(cria&&corpo.nome&&S.cfg)S.cfg.empresa=corpo.nome;
+ poeK(CB,BASE);poeK(CL+"_saiu",null);if(levar)poeK(CL,j.conta);close();
+ if(levar||!d.dados){S.demo=false;contaSalva();render()}else{poeK(CS,BASE);contaMeta();contaSync("")}
+ if(levar){const c=contagem(s);yay("Conta pronta ✅",`Levei ${plural(c.cli,"cliente","clientes")} e ${plural(c.ped,"venda","vendas")}`)}
+ else if(s&&lerK(CL)!==j.conta)contaOferta(s);else yay(cria?"Conta criada ✅":"Você entrou ✅","Agora tudo fica salvo na sua conta")}
+// A conta já tem dados e este aparelho também: pergunta antes de juntar.
+function contaOferta(s){const c=contagem(s);open(head("Juntar os dados deste aparelho?",`Aqui tem ${plural(c.cli,"cliente","clientes")}, ${plural(c.ped,"venda","vendas")} e ${plural(c.rec,"pagamento","pagamentos")} de fora da conta.`)+`<p>Junto com o que já está na conta, sem apagar nada. Cliente com o mesmo nome ou telefone vira um só.</p><div class="wrap" style="margin-top:14px"><button class="btn pri" data-a="contaLevar">Juntar na minha conta</button><button class="btn" data-a="close">Agora não</button></div>`)}
+function contaLevar(){const s=soltos();if(!CONTA||!s)return;snap();const n=juntar(s);poeK(CL,CONTA.conta);commit(n?`Juntei: ${plural(n,"item novo","itens novos")}`:"Já estava tudo na conta.")}
+// Sai da conta neste aparelho. Com mudança por enviar, não deixa: seria perda de dado.
+function contaSair(){if(CONTA.sujo){contaEnvia();$("#ctE").textContent="Ainda tem mudança por enviar. Espere aparecer “Salvo na sua conta ✓” no topo e tente de novo.";return}
+ clearTimeout(tEnvio);[CK,CS,CB].forEach(k=>poeK(k,null));poeK(CL+"_saiu","1");location.reload()}
+// Aviso na tela inicial para quem ainda não tem conta.
+function rConta(){const el=$("#contaAv");if(!el)return;el.innerHTML=CONTA||NUVEM?"":`<div class="cardx" style="border-left:6px solid var(--acc)"><b>${lerK(CL+"_saiu")?"Você saiu da sua conta":"Seus dados estão só neste aparelho"}</b><span>${lerK(CL+"_saiu")?"O que aparece aqui é o que ficou guardado fora dela. Entre para ver seus pedidos.":"Com a conta, eles ficam salvos e aparecem iguais no ícone da tela inicial e no computador."}</span><div class="wrap" style="margin-top:10px"><button class="btn pri sm" data-a="conta" data-v="criar">Criar conta</button><button class="btn sm" data-a="conta" data-v="entrar">Já tenho conta</button></div></div>`}
+addEventListener("online",()=>contaBusca());
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(CONTA&&CONTA.sujo)contaEnvia()}else contaBusca()});
+setInterval(()=>{if(!document.hidden)contaBusca()},180000);
+// Outra aba deste navegador mexeu na conta: acompanha.
+addEventListener("storage",e=>{if(!CONTA||NUVEM)return;
+ if(e.key===CK){if(!e.newValue){location.reload();return}try{const c=JSON.parse(e.newValue);if(c.conta!==CONTA.conta){location.reload();return}CONTA=c;BASE=lerK(CB);contaSync("")}catch(x){}}
+ else if(e.key===CS&&e.newValue&&e.newValue!==JSON.stringify(S)){try{const n=JSON.parse(e.newValue);if(n.v!==2)return;close();contaMostra(n)}catch(x){}}});
 
 /* ================= contas ================= */
 // Modelo (estojo 1 zíper, 2 zíperes…) pelo código; se não existir, um modelo vazio para a tela não quebrar.
@@ -618,7 +752,7 @@ const commit=(msg,big)=>{save();render();close();if(big)yay(big[0],big[1]);else 
 
 // Redesenha a aba aberta. Toda mudança de dados termina chamando render() (direto ou pelo commit).
 function render(){insPrep();
- $("#sync").textContent=NUVEM?"Do WhatsApp · só leitura":S.demo?"Dados da planilha":"Salvo no aparelho";
+ $("#sync").textContent=NUVEM?"Do WhatsApp · só leitura":S.demo?"Dados da planilha":"Salvo no aparelho";contaSync();rConta();
  rInicio();rCostura();rEstoque();rVendas();rMais();
 }
 
@@ -690,7 +824,7 @@ function fechouDia(){const t=today(),ym=t.slice(0,7);S.dias=S.dias||{};S.dias[t]
  yay(vend>0&&vend>rec&&Object.keys(dias).length?"Melhor dia de vendas do mês! 🏆":"Dia fechado ✅",`🔥 ${n} dia${n>1?"s":""} seguido${n>1?"s":""}`)}
 /* primeira semana: uma missão pequena por dia, conferida pelos dados */
 // Primeira semana de uso: uma missão pequena por dia, conferida pelos próprios dados.
-function semana(){const t=today();if(!S.inicio){S.inicio=S.ped.length||S.rec.length||S.lotes.length?"antigo":t;if(!NUVEM)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function semana(){const t=today();if(!S.inicio){S.inicio=S.ped.length||S.rec.length||S.lotes.length?"antigo":t;if(CONTA&&!NUVEM){if(CONTA.rev>=0&&CONTA.sessao)setTimeout(()=>save())}else if(!NUVEM)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
  if(S.inicio==="antigo")return null;const dia=diasEntre(S.inicio,t)+1;if(dia>14||dia<1)return null;
  const semAss=[...S.ped].reverse().find(p=>p.status!=="Cancelado"&&!p.ass),nd=Object.keys(S.dias||{}).length;
  const M=[{k:"cli",ok:S.cli.filter(c=>digits(c.tel||"")).length>=3,t:"Cadastre 3 clientes com WhatsApp",btn:`<button class="btn pri sm" data-a="fCli">Cadastrar</button>`},
@@ -1198,11 +1332,12 @@ async function assOk(k,id){const cv=$("#sgC"),nome=$("#sgN").value.trim(),rcb=$(
 
 /* ================= mais ================= */
 // ABA MAIS. Atalhos da aba Mais: título, explicação e ícone de cada um.
-const TILES=[["whats","Entrar com o WhatsApp","Ver aqui o que você anotou pelo robô","M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"],["caixa","Caixa e repasses","Entradas, despesas e o que foi para o seu pai","M3 6h18v12H3z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],["modelos","Modelos e preços","Costura por peça e preço de venda","M4 7h16v10H4z|M8 7v10"],["tipos","Pacotes e fardos","O que vai em cada pacote","M3 8l9-4 9 4-9 4z|M3 8v8l9 4 9-4V8"],["costs","Costureiras","Telefone, Pix, ativa ou não","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4 21c1-4 4-6 8-6s7 2 8 6"],["relat","Relatórios","Produção, custo por peça e vendas","M4 20V10M10 20V4M16 20v-7M22 20H2"],["fretes","Fretes e entregas","Quanto gastou levando mercadoria","M3 7h11v9H3z|M14 10h4l3 3v3h-7"],["empresa","Minha fábrica","Nome, Pix, meta e prazos","M4 21V8l8-5 8 5v13|M9 21v-6h6v6"],["backup","Backup","Copiar ou restaurar os dados","M12 3v12|M7 10l5 5 5-5|M4 21h16"],["indicar","Indicar uma fábrica","Mande o MadruGO para quem ainda anota no caderno","M4 12h11|M11 7l5 5-5 5|M20 4v16"],["plano","Já está no MadruGO?","Planos para outras fábricas","M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z"]];
+const TILES=[["conta","Minha conta","Entrar, criar conta e salvar na nuvem","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4 21c1-4 4-6 8-6s7 2 8 6"],["whats","Entrar com o WhatsApp","Ver aqui o que você anotou pelo robô","M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"],["caixa","Caixa e repasses","Entradas, despesas e o que foi para o seu pai","M3 6h18v12H3z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],["modelos","Modelos e preços","Costura por peça e preço de venda","M4 7h16v10H4z|M8 7v10"],["tipos","Pacotes e fardos","O que vai em cada pacote","M3 8l9-4 9 4-9 4z|M3 8v8l9 4 9-4V8"],["costs","Costureiras","Telefone, Pix, ativa ou não","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4 21c1-4 4-6 8-6s7 2 8 6"],["relat","Relatórios","Produção, custo por peça e vendas","M4 20V10M10 20V4M16 20v-7M22 20H2"],["fretes","Fretes e entregas","Quanto gastou levando mercadoria","M3 7h11v9H3z|M14 10h4l3 3v3h-7"],["empresa","Minha fábrica","Nome, Pix, meta e prazos","M4 21V8l8-5 8 5v13|M9 21v-6h6v6"],["backup","Backup","Copiar ou restaurar os dados","M12 3v12|M7 10l5 5 5-5|M4 21h16"],["indicar","Indicar uma fábrica","Mande o MadruGO para quem ainda anota no caderno","M4 12h11|M11 7l5 5-5 5|M20 4v16"],["plano","Já está no MadruGO?","Planos para outras fábricas","M12 2l3 7h7l-5.5 4 2 7-6.5-4.5L5.5 20l2-7L2 9h7z"]];
 // Desenha a grade de atalhos da aba Mais.
-function rMais(){$("#mGrid").innerHTML=TILES.map(([k,t,s,d])=>`<button class="mTile" data-a="m" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.split("|").map(p=>`<path d="${p}"/>`).join("")}</svg><b>${t}</b><small>${s}</small></button>`).join("")+`<div class="demo" style="grid-column:1/-1">${S.demo?"Você está vendo os dados importados da planilha <b>Fábrica de Estojos</b> (2026). Tudo fica salvo só neste aparelho até ligarmos o banco online.":"Os dados ficam salvos neste aparelho até ligarmos o banco online."}</div>`}
+function rMais(){$("#mGrid").innerHTML=TILES.map(([k,t,s,d])=>`<button class="mTile" data-a="m" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.split("|").map(p=>`<path d="${p}"/>`).join("")}</svg><b>${t}</b><small>${s}</small></button>`).join("")+`<div class="demo" style="grid-column:1/-1">${S.demo?"Você está vendo os dados importados da planilha <b>Fábrica de Estojos</b> (2026). Para salvar na nuvem, toque em <b>Minha conta</b>.":CONTA?"Tudo o que você cadastra fica salvo na sua conta.":"Os dados estão salvos só neste aparelho. Para salvar na nuvem, toque em <b>Minha conta</b>."}</div>`}
 // Abre a tela de cada atalho da aba Mais (empresa, modelos, backup…).
 function mais(k){
+ if(k==="conta"){contaTela("criar");return}
  if(k==="whats"){nuvemTela();return}
  if(k==="caixa"){caixa();return}
  if(k==="modelos"){open(head("Modelos e preços","Valem como sugestão ao enviar corte e ao vender.")+`<form id="fMo">${S.modelos.map(m=>`<div class="card" style="border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0"><label>Nome</label><input data-id="${m.id}" data-f="nome" value="${esc(m.nome)}"><div class="two"><div><label>Costura por peça</label><input data-id="${m.id}" data-f="costura" type="number" step="0.01" value="${m.costura}"></div><div><label>Venda por pacote</label><input data-id="${m.id}" data-f="preco" type="number" step="0.01" value="${m.preco}"></div></div></div>`).join("")}<button type="button" class="btn sm" data-a="addMod">+ Modelo</button><button class="btn pri full" type="submit" style="margin-top:14px">Salvar</button></form>`);
@@ -1274,6 +1409,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(
   delLote:()=>{snap();insVolta(v);S.lotes=S.lotes.filter(x=>x.id!==v);commit("Corte apagado")},delPC:()=>{snap();S.pagC=S.pagC.filter(x=>x.id!==v);commit("Pagamento apagado")},delRec:()=>{snap();S.rec=S.rec.filter(x=>x.id!==v);commit("Recebimento apagado")},
   delPed:()=>{snap();const p=S.ped.find(x=>x.id===v);p.status="Cancelado";S.mov.filter(m=>m.ref===v).forEach(m=>S.mov.push({...m,q:-m.q,op:"Cancelamento",data:today()}));commit("Pedido cancelado e estoque devolvido")},
   addIt:()=>{const f=$("#fPe"),t=S.tipos.find(t=>t.ativo);$("#its").insertAdjacentHTML("beforeend",f.line("P:"+t.cod,20,mod(t.mod).preco));f.dispatchEvent(new Event("input"))},rmIt:()=>{if($$("#its .it").length>1){b.closest(".it").remove();$("#fPe").dispatchEvent(new Event("input"))}},
+  conta:()=>contaTela(v),contaSair,contaLevar,
   nuvemSair:()=>nuvemSair(),ofertaLevar:()=>{if(!ofertaLevar())toast("Não tem nada neste aparelho pra levar.")},levar:()=>levar(b),levarLink:()=>levarComLink(b),addMod:()=>{snap();S.modelos.push({id:nid(S.modelos,"m",1),nome:"Novo modelo",curto:"N"+(S.modelos.length+1),costura:0,preco:0});save();mais("modelos")},
   copy:async()=>{try{await navigator.clipboard.writeText(v);toast("Copiado")}catch(e){toast("Não deu para copiar aqui")}},
   copyEl:async()=>{const el=$(v);el.select();try{await navigator.clipboard.writeText(el.value);toast("Backup copiado")}catch(e){toast("Selecionei o texto: copie com o dedo")}},
@@ -1287,7 +1423,8 @@ $("#toastB").onclick=()=>{$("#toast").style.display="none";undo()};
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")close()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 $("#vq").addEventListener("input",rVendas);
-(async()=>{await nuvemEntrar();const ok=await nuvemCarregar();render();if(ok&&nuvemNovo)ofertaLevar();const h0=(location.hash||"").slice(1);if(TABS.includes(h0))goTab(h0)})();
+(async()=>{const veioLink=/^#entrar=/.test(location.hash||"");const tem=contaAbre();render();await nuvemEntrar();const ok=tem&&!veioLink?false:await nuvemCarregar();render();if(CONTA&&!NUVEM)contaBusca();if(ok&&nuvemNovo)ofertaLevar();const h0=(location.hash||"").slice(1);if(TABS.includes(h0))goTab(h0)})();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
 </body>
